@@ -7,6 +7,7 @@ import { profileRouter } from "./profile";
 import { expensesRouter } from "./expenses";
 import { docsRouter } from "./docs";
 import { backupRouter } from "./backup";
+import { agentRouter } from "./agent";
 
 export function registerRoutes(app: Hono) {
   app.route("/api/projects", projectsRouter);
@@ -17,4 +18,5 @@ export function registerRoutes(app: Hono) {
   app.route("/api/expenses", expensesRouter);
   app.route("/api/docs", docsRouter);
   app.route("/api/backup", backupRouter);
+  app.route("/api/agent", agentRouter);
 }
