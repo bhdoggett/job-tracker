@@ -109,6 +109,7 @@ export function TimeEntriesPage() {
             // The modal can create tasks, so resync titles used by the table.
             tasksApi.list().then(setTasks).catch(console.error);
           }}
+          onDeleted={(id) => setEntries((prev) => prev.filter((e) => e.id !== id))}
           onSaved={(entry) => {
             if (editingEntry) {
               setEntries((prev) => prev.map((e) => (e.id === entry.id ? entry : e)));

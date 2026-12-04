@@ -245,3 +245,15 @@
   background: color-mix(in srgb, #22c55e 12%, transparent);
   color: #16a34a;
 }
+
+.formActions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.deleteError {
+  margin: 0 0 8px;
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}

@@ -491,6 +491,7 @@ export function ProjectDetailPage() {
             // The modal can create tasks and mark them done, so resync the list.
             tasksApi.list({ projectId }).then(setTasks).catch(console.error);
           }}
+          onDeleted={(id) => setEntries((prev) => prev.filter((e) => e.id !== id))}
           onSaved={(entry) => {
             if (editingEntry) {
               setEntries((prev) => prev.map((e) => (e.id === entry.id ? entry : e)));

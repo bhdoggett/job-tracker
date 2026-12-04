@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { db } from "../db/client";
-import { timeEntries, timeEntryTasks } from "../db/schema/index";
+import { invoiceTimeEntries, timeEntries, timeEntryTasks } from "../db/schema/index";
 import { eq, and, gte, lte, inArray } from "drizzle-orm";
 
 export const timeEntriesRouter = new Hono();
@@ -120,6 +120,13 @@ timeEntriesRouter.patch("/:id", async (c) => {
 
 timeEntriesRouter.delete("/:id", async (c) => {
   const id = parseInt(c.req.param("id"), 10);
+  // Deleting a billed entry would silently change an invoice's hours.
+  const billed = await db.query.invoiceTimeEntries.findFirst({
+    where: eq(invoiceTimeEntries.timeEntryId, id),
+  });
+  if (billed) {
+    return c.json({ error: "This entry is on an invoice. Remove it from the invoice first." }, 409);
+  }
   const [row] = await db
     .delete(timeEntries)
     .where(eq(timeEntries.id, id))

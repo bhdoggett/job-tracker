@@ -19,6 +19,8 @@ interface Props {
   allEntries?: TimeEntry[];
   onClose: () => void;
   onSaved: (entry: TimeEntry) => void;
+  /** Called after the entry is deleted; the modal closes itself. */
+  onDeleted?: (id: number) => void;
   /** Called when user navigates to a different entry. */
   onNavigate?: (entry: TimeEntry) => void;
 }
@@ -31,7 +33,7 @@ function formatDuration(mins: number): string {
   return `${h}h ${m}m`;
 }
 
-export function LogTimeModal({ projectId, existingEntry, existingEntryInvoice, allEntries, onClose, onSaved, onNavigate }: Props) {
+export function LogTimeModal({ projectId, existingEntry, existingEntryInvoice, allEntries, onClose, onSaved, onDeleted, onNavigate }: Props) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [editMode, setEditMode] = useState(!existingEntry);
@@ -40,6 +42,7 @@ export function LogTimeModal({ projectId, existingEntry, existingEntryInvoice, a
   const [addingTask, setAddingTask] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const newTaskInputRef = useRef<HTMLInputElement>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const initForm = () => {
     if (existingEntry) {
@@ -119,6 +122,19 @@ export function LogTimeModal({ projectId, existingEntry, existingEntryInvoice, a
       markDoneIds.map((id) => tasksApi.update(id, { status: "done" }))
     );
     onSaved(entry);
+    onClose();
+  };
+
+  const handleDelete = async () => {
+    if (!existingEntry) return;
+    if (!confirm("Delete this time entry? This cannot be undone.")) return;
+    try {
+      await timeEntriesApi.delete(existingEntry.id);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Could not delete this entry.");
+      return;
+    }
+    onDeleted?.(existingEntry.id);
     onClose();
   };
 
@@ -359,7 +375,15 @@ export function LogTimeModal({ projectId, existingEntry, existingEntryInvoice, a
             <span className={`${styles.invoiceNoticeBadge} ${styles[`invoiceNoticeBadge_${existingEntryInvoice.status}`]}`}>{existingEntryInvoice.status}</span>
           </div>
         )}
-        <Button type="submit">{existingEntry ? "Save Changes" : "Log Time"}</Button>
+        {deleteError && <p className={styles.deleteError}>{deleteError}</p>}
+        <div className={styles.formActions}>
+          <Button type="submit">{existingEntry ? "Save Changes" : "Log Time"}</Button>
+          {existingEntry && onDeleted && (
+            <Button type="button" variant="danger" onClick={handleDelete}>
+              Delete
+            </Button>
+          )}
+        </div>
       </form>
       )}
     </Modal>
