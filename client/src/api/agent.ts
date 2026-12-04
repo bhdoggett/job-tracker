@@ -8,6 +8,9 @@ export const agentApi = {
   resolveFolder: (path: string) =>
     api.post<{ repo: string; path: string }>("/api/agent/resolve-folder", { path }),
 
+  /** Opens the native folder dialog via the local backend (used outside Electron). Null path = cancelled. */
+  pickFolder: () => api.post<{ path: string | null }>("/api/agent/pick-folder", {}),
+
   /** Projects a repo is linked to (empty when unlinked). */
   linkedProjects: async (repo: string): Promise<ProjectRef[]> => {
     try {

@@ -6,11 +6,12 @@ import { agentApi } from "../api/agent";
 import { ApiError } from "../api/client";
 
 vi.mock("../api/agent", () => ({
-  agentApi: { resolveFolder: vi.fn(), linkedProjects: vi.fn() },
+  agentApi: { resolveFolder: vi.fn(), linkedProjects: vi.fn(), pickFolder: vi.fn() },
 }));
 
 const resolveFolder = vi.mocked(agentApi.resolveFolder);
 const linkedProjects = vi.mocked(agentApi.linkedProjects);
+const pickFolder = vi.mocked(agentApi.pickFolder);
 
 function setup(value: RepoLinks = { repos: [], repoPaths: {} }) {
   const onChange = vi.fn();
@@ -35,9 +36,22 @@ describe("RepoListField", () => {
     expect(onChange).toHaveBeenCalledWith({ repos: ["c/d"], repoPaths: {} });
   });
 
-  it("hides Add folder outside Electron", () => {
+  it("uses the backend folder picker outside Electron", async () => {
+    pickFolder.mockResolvedValue({ path: "/code/site" });
+    resolveFolder.mockResolvedValue({ repo: "acme/site", path: "/code/site" });
+    const { onChange } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Add folder…" }));
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith({ repos: ["acme/site"], repoPaths: { "acme/site": "/code/site" } })
+    );
+  });
+
+  it("prefers the Electron picker when available", async () => {
+    window.jobz = { pickFolder: vi.fn().mockResolvedValue(null) };
     setup();
-    expect(screen.queryByRole("button", { name: "Add folder…" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add folder…" }));
+    expect(window.jobz.pickFolder).toHaveBeenCalled();
+    expect(pickFolder).not.toHaveBeenCalled();
   });
 
   it("adds a picked folder's repo and path", async () => {

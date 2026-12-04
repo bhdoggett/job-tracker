@@ -4,7 +4,7 @@ import { arrayContains } from "drizzle-orm";
 import { db } from "../db/client";
 import { projects, tasks } from "../db/schema/index";
 import { normalizeRepo, parseAgentTask } from "../lib/agent-tasks";
-import { resolveFolderRepo } from "../lib/repo-folder";
+import { resolveFolderRepo, pickFolderNative } from "../lib/repo-folder";
 
 /**
  * Endpoints for coding agents to log follow-up tasks against the project
@@ -101,4 +101,11 @@ agentRouter.post("/resolve-folder", async (c) => {
   const result = await resolveFolderRepo(path);
   if (!result.ok) return c.json({ error: result.error }, 400);
   return c.json({ repo: result.repo, path });
+});
+
+/** Opens the native folder dialog on this machine. Resolves when the user picks or cancels. */
+agentRouter.post("/pick-folder", async (c) => {
+  const result = await pickFolderNative();
+  if (!result.ok) return c.json({ error: result.error }, 500);
+  return c.json({ path: result.path });
 });

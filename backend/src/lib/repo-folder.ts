@@ -36,3 +36,46 @@ export async function resolveFolderRepo(dir: string): Promise<FolderRepoResult> 
 
   return { ok: true, repo };
 }
+
+export type PickFolderResult = { ok: true; path: string | null } | { ok: false; error: string };
+
+interface ProcessOutput {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+/** Interprets osascript `choose folder` output. Cancel (-128) is not an error. */
+export function parsePickedFolder({ code, stdout, stderr }: ProcessOutput): PickFolderResult {
+  if (code === 0) {
+    const path = stdout.trim().replace(/(.)\/+$/, "$1");
+    return { ok: true, path: path || null };
+  }
+  if (stderr.includes("-128")) return { ok: true, path: null };
+  return { ok: false, error: `Could not open the folder picker: ${stderr.trim()}` };
+}
+
+/**
+ * Opens the native macOS folder dialog from the (local) backend, so the picker
+ * works in a plain browser as well as in Electron. Waits for the user.
+ */
+export async function pickFolderNative(): Promise<PickFolderResult> {
+  if (process.platform !== "darwin") {
+    return { ok: false, error: "The folder picker is only available on macOS" };
+  }
+  const script = [
+    "activate",
+    'POSIX path of (choose folder with prompt "Choose a project folder")',
+  ];
+  return new Promise((resolve) => {
+    execFile(
+      "osascript",
+      script.flatMap((line) => ["-e", line]),
+      { timeout: 10 * 60 * 1000 },
+      (err, stdout, stderr) => {
+        const code = err ? (typeof err.code === "number" ? err.code : 1) : 0;
+        resolve(parsePickedFolder({ code, stdout: String(stdout), stderr: String(stderr) }));
+      }
+    );
+  });
+}

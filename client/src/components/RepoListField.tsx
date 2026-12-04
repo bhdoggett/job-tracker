@@ -18,14 +18,14 @@ interface Props {
 
 /**
  * Repos linked to a project, so agents working in them can add tasks here.
- * Add by picking a local folder (Electron only; its origin remote is read) or pasting a GitHub URL.
+ * Add by picking a local folder (its origin remote is read) or pasting a GitHub URL.
+ * The folder dialog comes from Electron when available, otherwise from the local backend.
  */
 export function RepoListField({ projectId, value, onChange }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [urlOpen, setUrlOpen] = useState(false);
   const [url, setUrl] = useState("");
-  const canPickFolder = typeof window !== "undefined" && !!window.jobz;
 
   const add = async (repo: string, path?: string): Promise<boolean> => {
     if (value.repos.includes(repo)) {
@@ -58,7 +58,9 @@ export function RepoListField({ projectId, value, onChange }: Props) {
 
   const handlePickFolder = () =>
     run(async () => {
-      const path = await window.jobz?.pickFolder();
+      const path = window.jobz
+        ? await window.jobz.pickFolder()
+        : (await agentApi.pickFolder()).path;
       if (!path) return;
       const resolved = await agentApi.resolveFolder(path);
       await add(resolved.repo, resolved.path);
@@ -131,11 +133,9 @@ export function RepoListField({ projectId, value, onChange }: Props) {
       )}
 
       <div className={styles.actions}>
-        {canPickFolder && (
-          <Button type="button" size="sm" variant="secondary" onClick={handlePickFolder} disabled={busy}>
-            Add folder…
-          </Button>
-        )}
+        <Button type="button" size="sm" variant="secondary" onClick={handlePickFolder} disabled={busy}>
+          Add folder…
+        </Button>
         {!urlOpen && (
           <Button type="button" size="sm" variant="secondary" onClick={() => { setError(null); setUrlOpen(true); }}>
             Add GitHub URL
