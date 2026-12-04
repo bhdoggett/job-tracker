@@ -14,9 +14,13 @@ interface Props {
   getProjectName?: (projectId: number) => string;
 }
 
+const STATUS_RANK: Record<Task["status"], number> = { todo: 0, in_progress: 1, done: 2 };
+
 export function TasksTable({ tasks, onRowClick, onDelete, showProject, getProjectName }: Props) {
-  const [sortCol, setSortCol] = useState<SortCol>("title");
+  // Default: status order (todo, in progress), then title.
+  const [sortCol, setSortCol] = useState<SortCol>("status");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [showDone, setShowDone] = useState(false);
 
   const toggleSort = (col: SortCol) => {
     if (sortCol === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -25,15 +29,43 @@ export function TasksTable({ tasks, onRowClick, onDelete, showProject, getProjec
 
   const arrow = (col: SortCol) => sortCol === col ? (sortDir === "asc" ? " ↑" : " ↓") : "";
 
-  const sorted = [...tasks].sort((a, b) => {
-    let av = "", bv = "";
-    if (sortCol === "title") { av = a.title; bv = b.title; }
-    else if (sortCol === "status") { av = a.status; bv = b.status; }
-    else if (sortCol === "dueDate") { av = a.dueDate ?? ""; bv = b.dueDate ?? ""; }
-    if (av < bv) return sortDir === "asc" ? -1 : 1;
-    if (av > bv) return sortDir === "asc" ? 1 : -1;
-    return 0;
-  });
+  const compare = (a: Task, b: Task): number => {
+    let primary = 0;
+    if (sortCol === "status") primary = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+    else if (sortCol === "title") primary = a.title.localeCompare(b.title);
+    else if (sortCol === "dueDate") primary = (a.dueDate ?? "").localeCompare(b.dueDate ?? "");
+    if (sortDir === "desc") primary = -primary;
+    return primary || a.title.localeCompare(b.title);
+  };
+
+  const open = tasks.filter((t) => t.status !== "done").sort(compare);
+  const done = tasks.filter((t) => t.status === "done").sort(compare);
+  const colSpan = 3 + (showProject ? 1 : 0) + (onDelete ? 1 : 0);
+
+  const renderRow = (t: Task) => (
+    <tr key={t.id} className={styles.row} onClick={() => onRowClick(t)}>
+      <td>
+        <span className={styles.titleCell}>
+          {t.title}
+          <TaskAttribution task={t} compact />
+        </span>
+      </td>
+      {showProject && <td>{t.projectId ? (getProjectName?.(t.projectId) ?? `#${t.projectId}`) : "General"}</td>}
+      <td>{t.dueDate ?? "—"}</td>
+      <td><Badge value={t.status} /></td>
+      {onDelete && (
+        <td>
+          <button
+            className={styles.deleteBtn}
+            onClick={(e) => { e.stopPropagation(); onDelete(t); }}
+            title="Delete task"
+          >
+            ✕
+          </button>
+        </td>
+      )}
+    </tr>
+  );
 
   return (
     <table className={styles.table}>
@@ -47,36 +79,32 @@ export function TasksTable({ tasks, onRowClick, onDelete, showProject, getProjec
         </tr>
       </thead>
       <tbody>
-        {sorted.map((t) => (
-          <tr key={t.id} className={styles.row} onClick={() => onRowClick(t)}>
-            <td>
-              <span className={styles.titleCell}>
-                {t.title}
-                <TaskAttribution task={t} compact />
-              </span>
-            </td>
-            {showProject && <td>{t.projectId ? (getProjectName?.(t.projectId) ?? `#${t.projectId}`) : "General"}</td>}
-            <td>{t.dueDate ?? "—"}</td>
-            <td><Badge value={t.status} /></td>
-            {onDelete && (
-              <td>
-                <button
-                  className={styles.deleteBtn}
-                  onClick={(e) => { e.stopPropagation(); onDelete(t); }}
-                  title="Delete task"
-                >
-                  ✕
-                </button>
-              </td>
-            )}
-          </tr>
-        ))}
-        {tasks.length === 0 && (
+        {open.map(renderRow)}
+        {open.length === 0 && (
           <tr>
-            <td colSpan={showProject ? (onDelete ? 5 : 4) : (onDelete ? 4 : 3)} className={styles.empty}>No tasks yet.</td>
+            <td colSpan={colSpan} className={styles.empty}>
+              {tasks.length === 0 ? "No tasks yet." : "No open tasks."}
+            </td>
           </tr>
         )}
       </tbody>
+      {done.length > 0 && (
+        <tbody>
+          <tr>
+            <td colSpan={colSpan} className={styles.doneToggleCell}>
+              <button
+                type="button"
+                className={styles.doneToggle}
+                aria-expanded={showDone}
+                onClick={() => setShowDone((v) => !v)}
+              >
+                {showDone ? "▾" : "▸"} Done ({done.length})
+              </button>
+            </td>
+          </tr>
+          {showDone && done.map(renderRow)}
+        </tbody>
+      )}
     </table>
   );
 }
