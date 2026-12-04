@@ -27,7 +27,7 @@ export function cleanRepoPaths(repos: string[], input: unknown): Record<string, 
   return out;
 }
 
-function isRealDate(s: string): boolean {
+export function isRealDate(s: string): boolean {
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
@@ -38,17 +38,19 @@ const optionalText = z
   .nullish()
   .transform((v) => (v ? v : null));
 
+export const repoField = z
+  .string({ error: "repo is required" })
+  .transform((v, ctx) => {
+    const repo = normalizeRepo(v);
+    if (!repo) {
+      ctx.addIssue({ code: "custom", message: 'repo must be "owner/name" or a git remote URL' });
+      return z.NEVER;
+    }
+    return repo;
+  });
+
 const agentTaskSchema = z.object({
-  repo: z
-    .string({ error: "repo is required" })
-    .transform((v, ctx) => {
-      const repo = normalizeRepo(v);
-      if (!repo) {
-        ctx.addIssue({ code: "custom", message: 'repo must be "owner/name" or a git remote URL' });
-        return z.NEVER;
-      }
-      return repo;
-    }),
+  repo: repoField,
   title: z
     .string({ error: "title is required" })
     .trim()
@@ -76,15 +78,16 @@ const agentTaskSchema = z.object({
 
 export type AgentTaskInput = z.output<typeof agentTaskSchema>;
 
-export type ParseResult =
-  | { ok: true; value: AgentTaskInput }
-  | { ok: false; fields: Record<string, string> };
+export type ParseResult = Parsed<AgentTaskInput>;
 
-export function parseAgentTask(body: unknown): ParseResult {
+export type Parsed<T> = { ok: true; value: T } | { ok: false; fields: Record<string, string> };
+
+/** Validates a JSON body, reporting the first problem per top-level field. */
+export function parseBody<S extends z.ZodType>(schema: S, body: unknown): Parsed<z.output<S>> {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return { ok: false, fields: { body: "Body must be a JSON object" } };
   }
-  const result = agentTaskSchema.safeParse(body);
+  const result = schema.safeParse(body);
   if (result.success) return { ok: true, value: result.data };
   const fields: Record<string, string> = {};
   for (const issue of result.error.issues) {
@@ -92,4 +95,8 @@ export function parseAgentTask(body: unknown): ParseResult {
     fields[key] ??= issue.message;
   }
   return { ok: false, fields };
+}
+
+export function parseAgentTask(body: unknown): ParseResult {
+  return parseBody(agentTaskSchema, body);
 }
