@@ -57,3 +57,10 @@
   color: var(--color-danger);
   background: var(--color-danger-surface);
 }
+
+.titleCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

@@ -1,0 +1,63 @@
+import { describe, it, expect } from "vitest";
+import { normalizeRepo, normalizeRepos, parseAgentTask } from "./agent-tasks";
+
+describe("normalizeRepo", () => {
+  it.each([
+    ["bhdoggett/job-tracker", "bhdoggett/job-tracker"],
+    ["https://github.com/BHDoggett/Job-Tracker.git", "bhdoggett/job-tracker"],
+    ["git@github.com:bhdoggett/job-tracker.git", "bhdoggett/job-tracker"],
+    ["ssh://git@gitlab.com/acme/site.git", "acme/site"],
+    ["  https://github.com/a/b/  ", "a/b"],
+    ["https://github.com/a/b/tree/main", "a/b"],
+    ["https://github.com/a/b/blob/main/src/x.ts", "a/b"],
+    ["https://github.com/a/b/pull/12", "a/b"],
+    ["https://gitlab.com/acme/site/-/merge_requests/3", "acme/site"],
+    ["acme/tree", "acme/tree"],
+    ["https://github.com/acme/issues.git", "acme/issues"],
+  ])("%s -> %s", (input, out) => expect(normalizeRepo(input)).toBe(out));
+
+  it("rejects single segment", () => expect(normalizeRepo("job-tracker")).toBeNull());
+  it("rejects empty", () => expect(normalizeRepo("   ")).toBeNull());
+});
+
+describe("normalizeRepos", () => {
+  it("dedupes case variants and drops invalid", () =>
+    expect(normalizeRepos(["A/B", "a/b.git", "x"])).toEqual(["a/b"]));
+});
+
+describe("parseAgentTask", () => {
+  const base = { repo: "a/b", title: "Fix X", createdBy: "Claude Code" };
+
+  it("applies defaults", () =>
+    expect(parseAgentTask(base)).toEqual({
+      ok: true,
+      value: { ...base, description: null, status: "todo", dueDate: null, sourceRef: null },
+    }));
+
+  it("normalizes repo in output", () => {
+    const r = parseAgentTask({ ...base, repo: "git@github.com:A/B.git" });
+    expect(r.ok && r.value.repo).toBe("a/b");
+  });
+
+  it("requires createdBy", () => {
+    const r = parseAgentTask({ repo: "a/b", title: "t" });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.fields.createdBy).toBeTruthy();
+  });
+
+  it("rejects bad status", () => expect(parseAgentTask({ ...base, status: "blocked" }).ok).toBe(false));
+  it("accepts valid date", () => expect(parseAgentTask({ ...base, dueDate: "2026-02-28" }).ok).toBe(true));
+  it("rejects impossible date", () => {
+    const r = parseAgentTask({ ...base, dueDate: "2026-02-30" });
+    expect(!r.ok && r.fields.dueDate).toBeTruthy();
+  });
+  it("rejects title over 255", () => expect(parseAgentTask({ ...base, title: "x".repeat(256) }).ok).toBe(false));
+  it("rejects blank title", () => expect(parseAgentTask({ ...base, title: "   " }).ok).toBe(false));
+
+  it("rejects unnormalizable repo", () => {
+    const r = parseAgentTask({ ...base, repo: "nope" });
+    expect(!r.ok && r.fields.repo).toBeTruthy();
+  });
+
+  it("rejects non-object body", () => expect(parseAgentTask(null).ok).toBe(false));
+});

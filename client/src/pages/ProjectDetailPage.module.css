@@ -124,6 +124,13 @@
   font-size: 0.875rem;
 }
 
+.repos {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  margin-top: 0.25rem;
+}
+
 .meta {
   display: flex;
   align-items: center;

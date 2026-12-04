@@ -43,6 +43,7 @@ vi.mock("./api/projects", () => ({
       status: "active",
       rateType: "hourly",
       startDate: "2026-01-01",
+      repos: [],
     }),
     create: vi.fn(),
     update: vi.fn(),

@@ -33,6 +33,7 @@ export const projects = pgTable("projects", {
   autoInvoiceFrequencyDays: integer("auto_invoice_frequency_days")
     .notNull()
     .default(14),
+  repos: text("repos").array().notNull().default(sql`'{}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
