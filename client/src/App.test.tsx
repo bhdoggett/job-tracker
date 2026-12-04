@@ -44,6 +44,7 @@ vi.mock("./api/projects", () => ({
       rateType: "hourly",
       startDate: "2026-01-01",
       repos: [],
+      repoPaths: {},
     }),
     create: vi.fn(),
     update: vi.fn(),

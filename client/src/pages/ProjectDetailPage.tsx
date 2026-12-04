@@ -7,6 +7,7 @@ import { timeEntriesApi } from "../api/time-entries"; // used for listing entrie
 import { invoicesApi } from "../api/invoices";
 import { TasksTable } from "../components/TasksTable";
 import { TaskAttribution } from "../components/TaskAttribution";
+import { RepoListField, type RepoLinks } from "../components/RepoListField";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
@@ -36,7 +37,8 @@ export function ProjectDetailPage() {
   const [notesOpen, setNotesOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [showEditProject, setShowEditProject] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", clientName: "", description: "", status: "active" as Project["status"], rateType: "hourly" as Project["rateType"], rate: "", startDate: "", autoInvoiceEnabled: false, autoInvoiceFrequencyDays: "14", repos: "" });
+  const [editForm, setEditForm] = useState({ name: "", clientName: "", description: "", status: "active" as Project["status"], rateType: "hourly" as Project["rateType"], rate: "", startDate: "", autoInvoiceEnabled: false, autoInvoiceFrequencyDays: "14" });
+  const [repoLinks, setRepoLinks] = useState<RepoLinks>({ repos: [], repoPaths: {} });
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showTaskForm, setShowTaskForm] = useState(false);
   const [showEntryForm, setShowEntryForm] = useState(false);
@@ -52,7 +54,8 @@ export function ProjectDetailPage() {
     projectsApi.get(projectId).then((p) => {
       setProject(p);
       setNotes(p.notes ?? "");
-      setEditForm({ name: p.name, clientName: p.clientName, description: p.description ?? "", status: p.status, rateType: p.rateType, rate: p.rate, startDate: p.startDate, autoInvoiceEnabled: p.autoInvoiceEnabled, autoInvoiceFrequencyDays: String(p.autoInvoiceFrequencyDays), repos: p.repos.join("\n") });
+      setEditForm({ name: p.name, clientName: p.clientName, description: p.description ?? "", status: p.status, rateType: p.rateType, rate: p.rate, startDate: p.startDate, autoInvoiceEnabled: p.autoInvoiceEnabled, autoInvoiceFrequencyDays: String(p.autoInvoiceFrequencyDays) });
+      setRepoLinks({ repos: p.repos, repoPaths: p.repoPaths ?? {} });
     }).catch(console.error);
     tasksApi.list({ projectId }).then(setTasks).catch(console.error);
     timeEntriesApi.list({ projectId }).then(setEntries).catch(console.error);
@@ -64,11 +67,11 @@ export function ProjectDetailPage() {
     const updated = await projectsApi.update(projectId, {
       ...editForm,
       autoInvoiceFrequencyDays: parseInt(editForm.autoInvoiceFrequencyDays || "14", 10),
-      repos: editForm.repos.split(/[\n,]/).map((r) => r.trim()).filter(Boolean),
+      repos: repoLinks.repos,
+      repoPaths: repoLinks.repoPaths,
     });
     setProject(updated);
-    // Show what was stored: repos are normalized server-side and invalid entries dropped.
-    setEditForm((f) => ({ ...f, repos: updated.repos.join("\n") }));
+    setRepoLinks({ repos: updated.repos, repoPaths: updated.repoPaths ?? {} });
     setShowEditProject(false);
   };
 
@@ -389,7 +392,12 @@ export function ProjectDetailPage() {
       )}
 
       {showEditProject && (
-        <Modal title="Edit Project" onClose={() => { setShowEditProject(false); setDeleteError(null); }}>
+        <Modal title="Edit Project" onClose={() => {
+          setShowEditProject(false);
+          setDeleteError(null);
+          // Drop unsaved repo changes.
+          setRepoLinks({ repos: project.repos, repoPaths: project.repoPaths ?? {} });
+        }}>
           <form onSubmit={handleEditProject}>
             <Input
               label="Project Name"
@@ -408,12 +416,7 @@ export function ProjectDetailPage() {
               value={editForm.description}
               onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
             />
-            <Textarea
-              label="Repos (one per line — lets agents add tasks here)"
-              placeholder="owner/name or git remote URL"
-              value={editForm.repos}
-              onChange={(e) => setEditForm((f) => ({ ...f, repos: e.target.value }))}
-            />
+            <RepoListField projectId={projectId} value={repoLinks} onChange={setRepoLinks} />
             <Select
               label="Status"
               value={editForm.status}

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell } = require("electron");
+const { app, BrowserWindow, shell, dialog, ipcMain } = require("electron");
 const { spawn } = require("child_process");
 const path = require("path");
 const http = require("http");
@@ -40,7 +40,11 @@ function createWindow() {
     height: 800,
     title: "Jobz",
     icon: path.join(__dirname, "assets", "icon.png"),
-    webPreferences: { nodeIntegration: false, contextIsolation: true },
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, "preload.js"),
+    },
   });
 
   win.loadURL(CLIENT_URL);
@@ -64,6 +68,14 @@ async function startServices() {
     waitFor(CLIENT_URL),
   ]);
 }
+
+ipcMain.handle("jobz:pick-folder", async () => {
+  const result = await dialog.showOpenDialog(win, {
+    title: "Choose a project folder",
+    properties: ["openDirectory"],
+  });
+  return result.canceled ? null : result.filePaths[0] ?? null;
+});
 
 app.whenReady().then(async () => {
   await startServices();

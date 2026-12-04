@@ -1,0 +1,153 @@
+import { useState } from "react";
+import { normalizeRepo } from "@job-tracker/shared";
+import { agentApi } from "../api/agent";
+import { Button } from "./ui/Button";
+import styles from "./RepoListField.module.css";
+
+export interface RepoLinks {
+  repos: string[];
+  repoPaths: Record<string, string>;
+}
+
+interface Props {
+  /** The project being edited, so its own existing links don't count as conflicts. */
+  projectId: number;
+  value: RepoLinks;
+  onChange: (value: RepoLinks) => void;
+}
+
+/**
+ * Repos linked to a project, so agents working in them can add tasks here.
+ * Add by picking a local folder (Electron only; its origin remote is read) or pasting a GitHub URL.
+ */
+export function RepoListField({ projectId, value, onChange }: Props) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  const canPickFolder = typeof window !== "undefined" && !!window.jobz;
+
+  const add = async (repo: string, path?: string): Promise<boolean> => {
+    if (value.repos.includes(repo)) {
+      setError(`${repo} is already in the list`);
+      return false;
+    }
+    const others = (await agentApi.linkedProjects(repo)).filter((p) => p.id !== projectId);
+    if (others.length > 0) {
+      setError(`Already linked to ${others.map((p) => p.name).join(", ")}`);
+      return false;
+    }
+    onChange({
+      repos: [...value.repos, repo],
+      repoPaths: path ? { ...value.repoPaths, [repo]: path } : value.repoPaths,
+    });
+    return true;
+  };
+
+  const run = async (fn: () => Promise<void>) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePickFolder = () =>
+    run(async () => {
+      const path = await window.jobz?.pickFolder();
+      if (!path) return;
+      const resolved = await agentApi.resolveFolder(path);
+      await add(resolved.repo, resolved.path);
+    });
+
+  const handleAddUrl = () =>
+    run(async () => {
+      const repo = normalizeRepo(url);
+      if (!repo) {
+        setError('Enter "owner/name" or a GitHub URL');
+        return;
+      }
+      if (await add(repo)) {
+        setUrl("");
+        setUrlOpen(false);
+      }
+    });
+
+  const remove = (repo: string) => {
+    const { [repo]: _removed, ...repoPaths } = value.repoPaths;
+    onChange({ repos: value.repos.filter((r) => r !== repo), repoPaths });
+  };
+
+  return (
+    <div className={styles.field}>
+      <span className={styles.label}>Repos</span>
+      <p className={styles.hint}>Agents working in these repos can add tasks to this project.</p>
+
+      {value.repos.length > 0 && (
+        <ul className={styles.list}>
+          {value.repos.map((repo) => (
+            <li key={repo} className={styles.item}>
+              <span className={styles.repo}>{repo}</span>
+              {value.repoPaths[repo] && <span className={styles.path}>{value.repoPaths[repo]}</span>}
+              <button
+                type="button"
+                className={styles.remove}
+                onClick={() => remove(repo)}
+                aria-label={`Remove ${repo}`}
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {urlOpen && (
+        <div className={styles.urlRow}>
+          <input
+            className={styles.urlInput}
+            aria-label="GitHub URL"
+            placeholder="https://github.com/owner/name or owner/name"
+            value={url}
+            autoFocus
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault(); // don't submit the surrounding project form
+                handleAddUrl();
+              } else if (e.key === "Escape") {
+                setUrlOpen(false);
+              }
+            }}
+          />
+          <Button type="button" size="sm" onClick={handleAddUrl} disabled={busy}>
+            Add
+          </Button>
+        </div>
+      )}
+
+      <div className={styles.actions}>
+        {canPickFolder && (
+          <Button type="button" size="sm" variant="secondary" onClick={handlePickFolder} disabled={busy}>
+            Add folder…
+          </Button>
+        )}
+        {!urlOpen && (
+          <Button type="button" size="sm" variant="secondary" onClick={() => { setError(null); setUrlOpen(true); }}>
+            Add GitHub URL
+          </Button>
+        )}
+      </div>
+
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

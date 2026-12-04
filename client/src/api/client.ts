@@ -1,7 +1,7 @@
 const BASE_URL = "";
 
-class ApiError extends Error {
-  constructor(public status: number, message: string) {
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public body?: unknown) {
     super(message);
   }
 }
@@ -16,7 +16,7 @@ async function request<T>(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new ApiError(res.status, err.error ?? res.statusText);
+    throw new ApiError(res.status, err.error ?? res.statusText, err);
   }
   return res.json() as Promise<T>;
 }

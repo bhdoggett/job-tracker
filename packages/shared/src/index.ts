@@ -143,3 +143,5 @@ export interface Profile {
   createdAt: string;
   updatedAt: string;
 }
+
+export { normalizeRepo } from "./repo";
