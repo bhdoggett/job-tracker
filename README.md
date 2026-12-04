@@ -96,6 +96,28 @@ npm run dev
 - Backend: http://localhost:3001
 - Frontend: http://localhost:5173
 
+## Agent API
+
+Coding agents can log follow-up tasks onto a job by git repo. Link a repo to a job by opening the job, clicking **Edit**, and adding it under **Repos** (one per line; `owner/name` or any git remote URL). Agent-added tasks show a "by {agent}" badge and link back to their source PR or branch.
+
+`POST /api/agent/tasks`
+
+| Field | Required | Notes |
+|---|---|---|
+| `repo` | yes | `owner/name` or git remote URL; matched case-insensitively, host ignored |
+| `title` | yes | 1–255 chars |
+| `createdBy` | yes | name of the agent adding the task |
+| `description` | no | markdown ok |
+| `status` | no | `todo` (default), `in_progress`, `done` |
+| `dueDate` | no | `YYYY-MM-DD` |
+| `sourceRef` | no | PR URL, branch, or commit |
+
+Responses: `201 { task, project }`, `400 { error, fields }`, `404` repo not linked, `409` repo linked to multiple jobs.
+
+`GET /api/agent/projects?repo=<repo>` returns the job a repo resolves to.
+
+The server listens on `PORT` from `.env` (default `3001`). For Claude Code, a `jobz-followup` skill in `~/.claude/skills/` teaches agents when and how to call this.
+
 ## Database commands
 
 | Command | Description |
