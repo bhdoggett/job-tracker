@@ -38,7 +38,7 @@ export function InvoicesPage({ embedded }: { embedded?: boolean } = {}) {
 
   // This list is rendered as a tab inside Reports, so that is where the invoice
   // detail page should return the user.
-  const invoiceOrigin = { from: "/reports?tab=invoices", label: "Reports" };
+  const invoiceOrigin = { from: "/invoices", label: "Invoices" };
 
   useEffect(() => {
     invoicesApi.list().then(setInvoices).catch(console.error);

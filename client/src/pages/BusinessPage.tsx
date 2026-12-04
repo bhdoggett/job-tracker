@@ -6,11 +6,20 @@ import { Modal } from "../components/ui/Modal";
 import { Input, Select, Textarea } from "../components/ui/Input";
 import { Badge } from "../components/ui/Badge";
 import { DocsList } from "../components/DocsList";
+import { ExpensesPage } from "./ExpensesPage";
+import { useTabParam } from "../lib/useTabParam";
 import styles from "./BusinessPage.module.css";
 
 const BLANK = { title: "", description: "", status: "todo" as Task["status"], dueDate: "" };
 
+type Tab = "overview" | "expenses";
+const TABS: { key: Tab; label: string }[] = [
+  { key: "overview", label: "Overview" },
+  { key: "expenses", label: "Expenses" },
+];
+
 export function BusinessPage() {
+  const [tab, setTab] = useTabParam<Tab>(["overview", "expenses"], "overview");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -50,7 +59,22 @@ export function BusinessPage() {
     <div>
       <div className={styles.header}>
         <h1 className={styles.title}>Business</h1>
+        <div className={styles.tabs}>
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              className={`${styles.tab}${tab === t.key ? ` ${styles.tabActive}` : ""}`}
+              aria-current={tab === t.key ? "page" : undefined}
+              onClick={() => setTab(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {tab === "expenses" && <ExpensesPage embedded />}
+      {tab === "overview" && (<>
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}>
@@ -79,6 +103,7 @@ export function BusinessPage() {
         </div>
         <DocsList business />
       </section>
+      </>)}
 
       {showForm && (
         <Modal title={editingTask ? "Edit Task" : "Add Task"} onClose={() => setShowForm(false)}>

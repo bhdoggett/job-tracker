@@ -78,7 +78,7 @@ export function TasksPage({ embedded }: { embedded?: boolean } = {}) {
     <div>
       {!embedded && (
         <div className={styles.header}>
-          <h1 className={styles.title}>All Tasks</h1>
+          <h1 className={styles.title}>Tasks</h1>
           <Button onClick={() => { setForm(BLANK); setShowForm(true); }}>Add Task</Button>
         </div>
       )}

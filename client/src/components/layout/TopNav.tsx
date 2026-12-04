@@ -23,13 +23,16 @@ export function TopNav() {
         </defs>
       </svg>
 
-      <NavLink to="/projects" className={styles.brand}>
+      <NavLink to="/today" className={styles.brand}>
         <JobzLogo className={styles.logo} />
       </NavLink>
       <div className={styles.links}>
-        <NavLink to="/business" className={linkClass}>Business</NavLink>
+        <NavLink to="/today" className={linkClass}>Today</NavLink>
         <NavLink to="/projects" className={linkClass}>Projects</NavLink>
-        <NavLink to="/reports" className={linkClass}>Reports</NavLink>
+        <NavLink to="/tasks" className={linkClass}>Tasks</NavLink>
+        <NavLink to="/time" className={linkClass}>Time</NavLink>
+        <NavLink to="/invoices" className={linkClass}>Invoices</NavLink>
+        <NavLink to="/business" className={linkClass}>Business</NavLink>
         <div className={styles.spacer} />
         <NavLink to="/profile" className={linkClass}>Profile</NavLink>
       </div>
