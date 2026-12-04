@@ -145,3 +145,17 @@ export interface Profile {
 }
 
 export { normalizeRepo } from "./repo";
+
+export type TaskWithProject = Task & { projectName: string | null };
+export type InvoiceWithProject = Invoice & { projectName: string };
+
+/** GET /api/today */
+export interface TodayResponse {
+  today: string;
+  weekStart: string;
+  due: { overdue: TaskWithProject[]; today: TaskWithProject[]; thisWeek: TaskWithProject[] };
+  undated: TaskWithProject[];
+  week: { date: string; minutes: number }[];
+  invoices: { drafts: InvoiceWithProject[]; unpaid: InvoiceWithProject[] };
+  lastProjectId: number | null;
+}
