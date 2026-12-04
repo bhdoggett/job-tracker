@@ -6,6 +6,7 @@ import { tasksApi } from "../api/tasks";
 import { timeEntriesApi } from "../api/time-entries"; // used for listing entries
 import { invoicesApi } from "../api/invoices";
 import { TasksTable } from "../components/TasksTable";
+import { TaskAttribution } from "../components/TaskAttribution";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
@@ -35,7 +36,7 @@ export function ProjectDetailPage() {
   const [notesOpen, setNotesOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [showEditProject, setShowEditProject] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", clientName: "", description: "", status: "active" as Project["status"], rateType: "hourly" as Project["rateType"], rate: "", startDate: "", autoInvoiceEnabled: false, autoInvoiceFrequencyDays: "14" });
+  const [editForm, setEditForm] = useState({ name: "", clientName: "", description: "", status: "active" as Project["status"], rateType: "hourly" as Project["rateType"], rate: "", startDate: "", autoInvoiceEnabled: false, autoInvoiceFrequencyDays: "14", repos: "" });
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showTaskForm, setShowTaskForm] = useState(false);
   const [showEntryForm, setShowEntryForm] = useState(false);
@@ -51,7 +52,7 @@ export function ProjectDetailPage() {
     projectsApi.get(projectId).then((p) => {
       setProject(p);
       setNotes(p.notes ?? "");
-      setEditForm({ name: p.name, clientName: p.clientName, description: p.description ?? "", status: p.status, rateType: p.rateType, rate: p.rate, startDate: p.startDate, autoInvoiceEnabled: p.autoInvoiceEnabled, autoInvoiceFrequencyDays: String(p.autoInvoiceFrequencyDays) });
+      setEditForm({ name: p.name, clientName: p.clientName, description: p.description ?? "", status: p.status, rateType: p.rateType, rate: p.rate, startDate: p.startDate, autoInvoiceEnabled: p.autoInvoiceEnabled, autoInvoiceFrequencyDays: String(p.autoInvoiceFrequencyDays), repos: p.repos.join("\n") });
     }).catch(console.error);
     tasksApi.list({ projectId }).then(setTasks).catch(console.error);
     timeEntriesApi.list({ projectId }).then(setEntries).catch(console.error);
@@ -63,6 +64,7 @@ export function ProjectDetailPage() {
     const updated = await projectsApi.update(projectId, {
       ...editForm,
       autoInvoiceFrequencyDays: parseInt(editForm.autoInvoiceFrequencyDays || "14", 10),
+      repos: editForm.repos.split(/[\n,]/).map((r) => r.trim()).filter(Boolean),
     });
     setProject(updated);
     setShowEditProject(false);
@@ -153,6 +155,9 @@ export function ProjectDetailPage() {
             </button>
             <h1 className={styles.title}>{project.name}</h1>
             <p className={styles.client}>{project.clientName}</p>
+            {project.repos.length > 0 && (
+              <p className={styles.repos}>{project.repos.join(" · ")}</p>
+            )}
           </div>
           <div className={styles.meta}>
             <Badge value={project.status} />
@@ -342,6 +347,7 @@ export function ProjectDetailPage() {
                 {editingTask.dueDate && (
                   <span className={styles.dueDate}>Due {editingTask.dueDate}</span>
                 )}
+                <TaskAttribution task={editingTask} />
               </div>
               {editingTask.description && (
                 <p className={styles.taskDescription}>{editingTask.description}</p>
@@ -399,6 +405,12 @@ export function ProjectDetailPage() {
               label="Description"
               value={editForm.description}
               onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+            />
+            <Textarea
+              label="Repos (one per line — lets agents add tasks here)"
+              placeholder="owner/name or git remote URL"
+              value={editForm.repos}
+              onChange={(e) => setEditForm((f) => ({ ...f, repos: e.target.value }))}
             />
             <Select
               label="Status"

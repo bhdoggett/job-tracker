@@ -5,6 +5,7 @@ import { tasksApi } from "../api/tasks";
 import { projectsApi } from "../api/projects";
 import { timeEntriesApi } from "../api/time-entries";
 import { TasksTable } from "../components/TasksTable";
+import { TaskAttribution } from "../components/TaskAttribution";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
 import { Input, Select, Textarea } from "../components/ui/Input";
@@ -106,6 +107,7 @@ export function TasksPage({ embedded }: { embedded?: boolean } = {}) {
               {selectedTask.dueDate && (
                 <span className={styles.dueDate}>Due {selectedTask.dueDate}</span>
               )}
+              <TaskAttribution task={selectedTask} />
             </div>
             {selectedTask.description && (
               <p className={styles.description}>{selectedTask.description}</p>

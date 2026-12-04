@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Task } from "@job-tracker/shared";
 import { Badge } from "./ui/Badge";
+import { TaskAttribution } from "./TaskAttribution";
 import styles from "./TasksTable.module.css";
 
 type SortCol = "title" | "status" | "dueDate";
@@ -48,7 +49,12 @@ export function TasksTable({ tasks, onRowClick, onDelete, showProject, getProjec
       <tbody>
         {sorted.map((t) => (
           <tr key={t.id} className={styles.row} onClick={() => onRowClick(t)}>
-            <td>{t.title}</td>
+            <td>
+              <span className={styles.titleCell}>
+                {t.title}
+                <TaskAttribution task={t} compact />
+              </span>
+            </td>
             {showProject && <td>{t.projectId ? (getProjectName?.(t.projectId) ?? `#${t.projectId}`) : "General"}</td>}
             <td>{t.dueDate ?? "—"}</td>
             <td><Badge value={t.status} /></td>
