@@ -33,16 +33,9 @@ export function ProjectsPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        await invoicesApi.autoDraft();
-      } catch (err) {
-        console.error(err);
-      }
-      projectsApi.list().then(setProjects).catch(console.error);
-      invoicesApi.list().then(setInvoices).catch(console.error);
-    };
-    load();
+    // Auto-drafting invoices now runs on the Today page (the landing page).
+    projectsApi.list().then(setProjects).catch(console.error);
+    invoicesApi.list().then(setInvoices).catch(console.error);
   }, []);
 
   const toggleSort = (col: typeof sortCol) => {

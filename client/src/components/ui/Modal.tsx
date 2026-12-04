@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import styles from "./Modal.module.css";
 
 interface ModalProps {
@@ -9,6 +9,7 @@ interface ModalProps {
 }
 
 export function Modal({ title, onClose, children, headerSlot }: ModalProps) {
+  const titleId = useId();
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -19,9 +20,15 @@ export function Modal({ title, onClose, children, headerSlot }: ModalProps) {
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className={styles.header}>
-          <h2 className={styles.title}>{title}</h2>
+          <h2 id={titleId} className={styles.title}>{title}</h2>
           {headerSlot && <div className={styles.headerSlot}>{headerSlot}</div>}
           <button className={styles.close} onClick={onClose}>
             ×

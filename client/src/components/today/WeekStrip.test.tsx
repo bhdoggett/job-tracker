@@ -20,9 +20,17 @@ function setup(today = "2026-12-03") {
 describe("WeekStrip", () => {
   it("renders five days with hours", () => {
     setup();
-    expect(screen.getByRole("button", { name: "Mon 30, 6.0 hours" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mon 30, 6 hours" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tue 1, 5.5 hours" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /hours/ })).toHaveLength(5);
+  });
+
+  it("shows quarter hours exactly", () => {
+    render(
+      <WeekStrip days={[{ date: "2026-12-02", minutes: 15 }]} today="2026-12-04" selected="2026-12-02"
+        onSelect={vi.fn()} onPrevWeek={vi.fn()} onNextWeek={vi.fn()} />
+    );
+    expect(screen.getByRole("button", { name: "Wed 2, 0.25 hours" })).toHaveTextContent("0.25");
   });
 
   it("marks past and today days with no time as missing, not future ones", () => {

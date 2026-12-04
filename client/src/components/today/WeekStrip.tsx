@@ -21,7 +21,7 @@ export function WeekStrip({ days, today, selected, onSelect, onPrevWeek, onNextW
       {days.map((d) => {
         const date = new Date(`${d.date}T00:00:00Z`);
         const label = `${WEEKDAY.format(date)} ${date.getUTCDate()}`;
-        const hours = (d.minutes / 60).toFixed(1);
+        const hours = String(Number((d.minutes / 60).toFixed(2)));
         const missing = d.minutes === 0 && d.date <= today;
         return (
           <button
