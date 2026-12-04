@@ -67,6 +67,8 @@ export function ProjectDetailPage() {
       repos: editForm.repos.split(/[\n,]/).map((r) => r.trim()).filter(Boolean),
     });
     setProject(updated);
+    // Show what was stored: repos are normalized server-side and invalid entries dropped.
+    setEditForm((f) => ({ ...f, repos: updated.repos.join("\n") }));
     setShowEditProject(false);
   };
 

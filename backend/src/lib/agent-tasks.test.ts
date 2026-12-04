@@ -8,6 +8,12 @@ describe("normalizeRepo", () => {
     ["git@github.com:bhdoggett/job-tracker.git", "bhdoggett/job-tracker"],
     ["ssh://git@gitlab.com/acme/site.git", "acme/site"],
     ["  https://github.com/a/b/  ", "a/b"],
+    ["https://github.com/a/b/tree/main", "a/b"],
+    ["https://github.com/a/b/blob/main/src/x.ts", "a/b"],
+    ["https://github.com/a/b/pull/12", "a/b"],
+    ["https://gitlab.com/acme/site/-/merge_requests/3", "acme/site"],
+    ["acme/tree", "acme/tree"],
+    ["https://github.com/acme/issues.git", "acme/issues"],
   ])("%s -> %s", (input, out) => expect(normalizeRepo(input)).toBe(out));
 
   it("rejects single segment", () => expect(normalizeRepo("job-tracker")).toBeNull());
