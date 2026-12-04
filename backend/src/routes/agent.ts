@@ -4,6 +4,7 @@ import { arrayContains } from "drizzle-orm";
 import { db } from "../db/client";
 import { projects, tasks } from "../db/schema/index";
 import { normalizeRepo, parseAgentTask } from "../lib/agent-tasks";
+import { resolveFolderRepo } from "../lib/repo-folder";
 
 /**
  * Endpoints for coding agents to log follow-up tasks against the project
@@ -90,4 +91,14 @@ agentRouter.get("/projects", async (c) => {
   const resolved = await resolveProject(c, repo);
   if ("response" in resolved) return resolved.response;
   return c.json({ project: resolved.project });
+});
+
+/** Used by the Repos field's folder picker: folder path -> owner/name from its origin remote. */
+agentRouter.post("/resolve-folder", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const path = body && typeof body.path === "string" ? body.path : null;
+  if (!path) return c.json({ error: "path is required" }, 400);
+  const result = await resolveFolderRepo(path);
+  if (!result.ok) return c.json({ error: result.error }, 400);
+  return c.json({ repo: result.repo, path });
 });

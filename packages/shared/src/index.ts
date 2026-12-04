@@ -17,6 +17,8 @@ export interface Project {
   autoInvoiceEnabled: boolean;
   autoInvoiceFrequencyDays: number;
   repos: string[];
+  /** Local folder each repo was picked from, keyed by repo. Display only. */
+  repoPaths: Record<string, string>;
   createdAt: string;
   updatedAt: string;
 }

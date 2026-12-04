@@ -1,0 +1,56 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { resolveFolderRepo } from "./repo-folder";
+
+let root: string;
+
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), "repo-folder-"));
+});
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+async function gitRepo(name: string, remote?: string): Promise<string> {
+  const dir = join(root, name);
+  await mkdir(dir);
+  execFileSync("git", ["init", "-q", dir]);
+  if (remote) execFileSync("git", ["-C", dir, "remote", "add", "origin", remote]);
+  return dir;
+}
+
+describe("resolveFolderRepo", () => {
+  it("returns normalized origin remote", async () => {
+    const dir = await gitRepo("a", "git@github.com:Acme/Site.git");
+    expect(await resolveFolderRepo(dir)).toEqual({ ok: true, repo: "acme/site" });
+  });
+
+  it("works from a subfolder of the repo", async () => {
+    const dir = await gitRepo("b", "https://github.com/acme/api.git");
+    const sub = join(dir, "src");
+    await mkdir(sub);
+    expect(await resolveFolderRepo(sub)).toEqual({ ok: true, repo: "acme/api" });
+  });
+
+  it("rejects a folder with no origin remote", async () => {
+    const dir = await gitRepo("c");
+    expect(await resolveFolderRepo(dir)).toEqual({ ok: false, error: "No origin remote in this folder" });
+  });
+
+  it("rejects a folder that is not a git repo", async () => {
+    const dir = join(root, "plain");
+    await mkdir(dir);
+    expect(await resolveFolderRepo(dir)).toEqual({ ok: false, error: "This folder isn't a git repo" });
+  });
+
+  it("rejects a missing folder", async () => {
+    expect(await resolveFolderRepo(join(root, "nope"))).toEqual({ ok: false, error: "Folder not found" });
+  });
+
+  it("rejects a relative path", async () => {
+    expect(await resolveFolderRepo("code/x")).toEqual({ ok: false, error: "Path must be absolute" });
+  });
+});

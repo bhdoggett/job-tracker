@@ -5,7 +5,7 @@ import { timeEntries } from "../db/schema/index";
 import { tasks } from "../db/schema/index";
 import { eq } from "drizzle-orm";
 import { parseId, rowOrNotFound } from "../utils/route-helpers";
-import { normalizeRepos } from "../lib/agent-tasks";
+import { normalizeRepos, cleanRepoPaths } from "../lib/agent-tasks";
 
 export const projectsRouter = new Hono();
 
@@ -37,6 +37,10 @@ projectsRouter.post("/", async (c) => {
       autoInvoiceEnabled: body.autoInvoiceEnabled ?? false,
       autoInvoiceFrequencyDays: body.autoInvoiceFrequencyDays ?? 14,
       repos: Array.isArray(body.repos) ? normalizeRepos(body.repos) : [],
+      repoPaths: cleanRepoPaths(
+        Array.isArray(body.repos) ? normalizeRepos(body.repos) : [],
+        body.repoPaths
+      ),
     })
     .returning();
   return c.json(row, 201);
@@ -51,7 +55,12 @@ projectsRouter.get("/:id", async (c) => {
 projectsRouter.patch("/:id", async (c) => {
   const id = parseId(c);
   const body = await c.req.json();
-  if ("repos" in body) body.repos = Array.isArray(body.repos) ? normalizeRepos(body.repos) : [];
+  if ("repos" in body) {
+    body.repos = Array.isArray(body.repos) ? normalizeRepos(body.repos) : [];
+    body.repoPaths = cleanRepoPaths(body.repos, body.repoPaths);
+  } else {
+    delete body.repoPaths;
+  }
   const [row] = await db
     .update(projects)
     .set({ ...body, updatedAt: new Date() })

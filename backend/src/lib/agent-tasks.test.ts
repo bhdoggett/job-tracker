@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeRepo, normalizeRepos, parseAgentTask } from "./agent-tasks";
+import { normalizeRepo, normalizeRepos, parseAgentTask, cleanRepoPaths } from "./agent-tasks";
 
 describe("normalizeRepo", () => {
   it.each([
@@ -60,4 +60,12 @@ describe("parseAgentTask", () => {
   });
 
   it("rejects non-object body", () => expect(parseAgentTask(null).ok).toBe(false));
+});
+
+describe("cleanRepoPaths", () => {
+  it("keeps only string paths for linked repos, keyed by normalized repo", () =>
+    expect(
+      cleanRepoPaths(["a/b", "c/d"], { "A/B": "/code/b", "x/y": "/code/y", "c/d": 5 })
+    ).toEqual({ "a/b": "/code/b" }));
+  it("handles non-object input", () => expect(cleanRepoPaths(["a/b"], null)).toEqual({}));
 });

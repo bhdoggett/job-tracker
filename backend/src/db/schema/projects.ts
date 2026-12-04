@@ -9,6 +9,7 @@ import {
   date,
   boolean,
   integer,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -34,6 +35,7 @@ export const projects = pgTable("projects", {
     .notNull()
     .default(14),
   repos: text("repos").array().notNull().default(sql`'{}'::text[]`),
+  repoPaths: jsonb("repo_paths").$type<Record<string, string>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

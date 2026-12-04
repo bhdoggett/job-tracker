@@ -27,6 +27,21 @@ export function normalizeRepos(inputs: string[]): string[] {
   return [...out];
 }
 
+/**
+ * Local folder paths remembered per linked repo (display only; matching uses repos).
+ * Keeps entries whose normalized key is in `repos` and whose value is a string.
+ */
+export function cleanRepoPaths(repos: string[], input: unknown): Record<string, string> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return {};
+  const linked = new Set(repos);
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(input)) {
+    const repo = normalizeRepo(key);
+    if (repo && linked.has(repo) && typeof value === "string") out[repo] = value;
+  }
+  return out;
+}
+
 function isRealDate(s: string): boolean {
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
