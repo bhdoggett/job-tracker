@@ -103,7 +103,12 @@ export function TimeEntriesPage() {
           existingEntry={editingEntry ?? undefined}
           allEntries={editingEntry ? sorted : undefined}
           onNavigate={(entry) => setEditingEntry(entry)}
-          onClose={() => { setShowForm(false); setEditingEntry(null); }}
+          onClose={() => {
+            setShowForm(false);
+            setEditingEntry(null);
+            // The modal can create tasks, so resync titles used by the table.
+            tasksApi.list().then(setTasks).catch(console.error);
+          }}
           onSaved={(entry) => {
             if (editingEntry) {
               setEntries((prev) => prev.map((e) => (e.id === entry.id ? entry : e)));

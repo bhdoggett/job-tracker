@@ -15,6 +15,8 @@ export const invoicesApi = {
   autoDraft: () => api.post<Invoice[]>("/api/invoices/auto-draft", {}),
   update: (id: number, data: Partial<Invoice>) =>
     api.patch<Invoice>(`/api/invoices/${id}`, data),
+  regenerate: (id: number) =>
+    api.post<Invoice>(`/api/invoices/${id}/regenerate`, {}),
   delete: (id: number) =>
     api.delete<{ success: boolean }>(`/api/invoices/${id}`),
   addLineItem: (invoiceId: number, data: Partial<InvoiceLineItem>) =>

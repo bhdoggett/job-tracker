@@ -60,7 +60,8 @@ docsRouter.get("/:id/download", async (c) => {
   if (!doc) return c.json({ error: "Not found" }, 404);
 
   const filePath = join(UPLOADS_DIR, doc.filePath);
-  const data = await readFile(filePath);
+  const data = await readFile(filePath).catch(() => null);
+  if (!data) return c.json({ error: "File missing from uploads" }, 404);
 
   c.header("Content-Type", doc.mimeType ?? "application/octet-stream");
   c.header("Content-Disposition", `attachment; filename="${doc.fileName}"`);

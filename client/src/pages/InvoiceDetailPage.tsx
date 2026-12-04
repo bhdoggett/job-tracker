@@ -7,6 +7,7 @@ import { projectsApi } from "../api/projects";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Select } from "../components/ui/Input";
+import { Modal } from "../components/ui/Modal";
 import styles from "./InvoiceDetailPage.module.css";
 
 function formatHours(quantity: string): string {
@@ -31,6 +32,8 @@ export function InvoiceDetailPage() {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [project, setProject] = useState<Project | null>(null);
+  const [confirming, setConfirming] = useState<"regenerate" | "delete" | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     invoicesApi.get(invoiceId).then((inv) => {
@@ -51,6 +54,20 @@ export function InvoiceDetailPage() {
     setInvoice((prev) => ({ ...updated, lineItems: prev?.lineItems }));
   };
 
+  const openConfirm = (action: "regenerate" | "delete") => {
+    setActionError(null);
+    setConfirming(action);
+  };
+
+  const handleRegenerate = async () => {
+    try {
+      setInvoice(await invoicesApi.regenerate(invoiceId));
+      setConfirming(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Regenerate failed");
+    }
+  };
+
   if (!invoice) return <p>Loading...</p>;
 
   const rate = invoice.lineItems?.[0]?.unitPrice;
@@ -67,6 +84,15 @@ export function InvoiceDetailPage() {
   const origin = location.state as { from?: string; label?: string } | null;
   const backTo = origin?.from ?? `/projects/${invoice.projectId}?tab=invoices`;
   const backLabel = origin?.label ?? project?.name ?? "Project";
+
+  const handleDelete = async () => {
+    try {
+      await invoicesApi.delete(invoiceId);
+      navigate(backTo);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Delete failed");
+    }
+  };
 
   const handlePrint = () => {
     const companyName = profile?.businessName || profile?.yourName || "";
@@ -93,11 +119,48 @@ export function InvoiceDetailPage() {
             <option value="sent">Sent</option>
             <option value="paid">Paid</option>
           </Select>
+          {invoice.status === "draft" && (
+            <>
+              <Button variant="secondary" onClick={() => openConfirm("regenerate")}>
+                Regenerate
+              </Button>
+              <Button variant="danger" onClick={() => openConfirm("delete")}>
+                Delete
+              </Button>
+            </>
+          )}
           <Button variant="secondary" onClick={handlePrint}>
             Print / PDF
           </Button>
         </div>
       </div>
+
+      {confirming === "regenerate" && (
+        <Modal title="Regenerate Invoice" onClose={() => setConfirming(null)}>
+          <p className={styles.confirmText}>
+            Rebuild <strong>{invoice.invoiceNumber}</strong> from the current time
+            entries for its period? Manual line item edits will be lost.
+          </p>
+          {actionError && <p className={styles.error}>{actionError}</p>}
+          <div className={styles.confirmBtns}>
+            <Button onClick={handleRegenerate}>Regenerate</Button>
+            <Button variant="secondary" onClick={() => setConfirming(null)}>Cancel</Button>
+          </div>
+        </Modal>
+      )}
+
+      {confirming === "delete" && (
+        <Modal title="Delete Invoice" onClose={() => setConfirming(null)}>
+          <p className={styles.confirmText}>
+            Delete invoice <strong>{invoice.invoiceNumber}</strong>? This cannot be undone.
+          </p>
+          {actionError && <p className={styles.error}>{actionError}</p>}
+          <div className={styles.confirmBtns}>
+            <Button variant="danger" onClick={handleDelete}>Delete</Button>
+            <Button variant="secondary" onClick={() => setConfirming(null)}>Cancel</Button>
+          </div>
+        </Modal>
+      )}
 
       <div className={styles.invoice}>
         <div className={styles.invoiceHeader}>

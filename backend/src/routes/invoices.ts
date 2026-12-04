@@ -3,7 +3,7 @@ import { db } from "../db/client";
 import { invoices, invoiceLineItems, projects, profile } from "../db/schema/index";
 import { eq, and } from "drizzle-orm";
 import { parseId, rowOrNotFound } from "../utils/route-helpers";
-import { generateInvoiceForPeriod } from "../lib/generate-invoice";
+import { generateInvoiceForPeriod, regenerateInvoice } from "../lib/generate-invoice";
 import { getMostRecentCompletedPeriod } from "../lib/invoice-helpers";
 
 export const invoicesRouter = new Hono();
@@ -149,6 +149,16 @@ invoicesRouter.delete("/:id", async (c) => {
     return c.json({ error: "Can only delete draft invoices" }, 400);
   await db.delete(invoices).where(eq(invoices.id, id));
   return c.json({ success: true });
+});
+
+// Rebuild a draft from current time entries (e.g. after editing logged time)
+invoicesRouter.post("/:id/regenerate", async (c) => {
+  const id = parseId(c);
+  const inv = await db.query.invoices.findFirst({ where: eq(invoices.id, id) });
+  if (!inv) return c.json({ error: "Not found" }, 404);
+  if (inv.status !== "draft")
+    return c.json({ error: "Can only regenerate draft invoices" }, 400);
+  return c.json(await regenerateInvoice(id));
 });
 
 // Line item management

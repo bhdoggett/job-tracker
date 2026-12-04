@@ -469,7 +469,12 @@ export function ProjectDetailPage() {
           existingEntryInvoice={editingEntry ? timeEntryInvoiceMap.get(editingEntry.id) : undefined}
           allEntries={editingEntry ? entries : undefined}
           onNavigate={(entry) => setEditingEntry(entry)}
-          onClose={() => { setShowEntryForm(false); setEditingEntry(null); }}
+          onClose={() => {
+            setShowEntryForm(false);
+            setEditingEntry(null);
+            // The modal can create tasks and mark them done, so resync the list.
+            tasksApi.list({ projectId }).then(setTasks).catch(console.error);
+          }}
           onSaved={(entry) => {
             if (editingEntry) {
               setEntries((prev) => prev.map((e) => (e.id === entry.id ? entry : e)));
