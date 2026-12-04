@@ -8,6 +8,7 @@ import { invoicesApi } from "../api/invoices";
 import { TasksTable } from "../components/TasksTable";
 import { TaskAttribution } from "../components/TaskAttribution";
 import { RepoListField, type RepoLinks } from "../components/RepoListField";
+import { LinkedRepos } from "../components/LinkedRepos";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
@@ -160,9 +161,7 @@ export function ProjectDetailPage() {
             </button>
             <h1 className={styles.title}>{project.name}</h1>
             <p className={styles.client}>{project.clientName}</p>
-            {project.repos.length > 0 && (
-              <p className={styles.repos}>{project.repos.join(" · ")}</p>
-            )}
+            <LinkedRepos repos={project.repos} />
           </div>
           <div className={styles.meta}>
             <Badge value={project.status} />
