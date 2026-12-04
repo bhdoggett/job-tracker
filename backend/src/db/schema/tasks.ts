@@ -24,6 +24,8 @@ export const tasks = pgTable("tasks", {
   description: text("description"),
   status: taskStatusEnum("status").notNull().default("todo"),
   dueDate: date("due_date"),
+  createdBy: varchar("created_by", { length: 100 }),
+  sourceRef: text("source_ref"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

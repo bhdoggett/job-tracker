@@ -92,6 +92,13 @@
       "when": 1782506621157,
       "tag": "0012_tearful_bug",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796411992256,
+      "tag": "0013_narrow_talon",
+      "breakpoints": true
     }
   ]
 }

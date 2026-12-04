@@ -16,6 +16,7 @@ export interface Project {
   startDate: string;
   autoInvoiceEnabled: boolean;
   autoInvoiceFrequencyDays: number;
+  repos: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -27,6 +28,8 @@ export interface Task {
   description: string | null;
   status: TaskStatus;
   dueDate: string | null;
+  createdBy: string | null;
+  sourceRef: string | null;
   createdAt: string;
   updatedAt: string;
 }
