@@ -9,10 +9,12 @@ import { invoicesApi } from "../api/invoices";
 import { projectsApi } from "../api/projects";
 import { tasksApi } from "../api/tasks";
 import { timeEntriesApi } from "../api/time-entries";
+import { activityApi } from "../api/activity";
 import { localToday } from "../lib/localDate";
 import { act } from "@testing-library/react";
 
 vi.mock("../api/today", () => ({ todayApi: { get: vi.fn() } }));
+vi.mock("../api/activity", () => ({ activityApi: { forDay: vi.fn() } }));
 vi.mock("../api/invoices", () => ({ invoicesApi: { autoDraft: vi.fn() } }));
 vi.mock("../api/projects", () => ({ projectsApi: { list: vi.fn() } }));
 vi.mock("../api/tasks", () => ({ tasksApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() } }));
@@ -63,6 +65,7 @@ beforeEach(() => {
   ]);
   vi.mocked(tasksApi.list).mockResolvedValue([]);
   vi.mocked(timeEntriesApi.list).mockResolvedValue([]);
+  vi.mocked(activityApi.forDay).mockResolvedValue({ date: "2026-12-04", items: [], unavailable: [] });
   vi.mocked(timeEntriesApi.create).mockResolvedValue({} as never);
   vi.mocked(localToday).mockReturnValue("2026-12-04");
 });

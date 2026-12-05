@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { Project, Task } from "@job-tracker/shared";
+import type { ActivityItem, Project, Task } from "@job-tracker/shared";
 import { tasksApi } from "../../api/tasks";
 import { timeEntriesApi } from "../../api/time-entries";
 import { Button } from "../ui/Button";
 import { TaskCombobox, sortTasksForPicker } from "./TaskCombobox";
+import { DayActivity } from "./DayActivity";
 import styles from "./LogTimePanel.module.css";
 
 /** Positive decimal hours ("1.5" or "1,5") to whole minutes; null when invalid. */
@@ -95,6 +96,19 @@ export function LogTimePanel({ projects, defaultProjectId, date, prefill, onLogg
     return created;
   };
 
+  /** Adds the item to Notes (once) and picks its task when it is one of this project's. */
+  const handlePick = (item: ActivityItem) => {
+    setNotes((current) => {
+      const parts = current.split(";").map((p) => p.trim()).filter(Boolean);
+      return parts.includes(item.title) ? current : [...parts, item.title].join("; ");
+    });
+    const match = tasks.find((t) => item.taskIds.includes(t.id));
+    if (match) {
+      setTask(match);
+      setPickerKey((k) => k + 1);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (projectId === null || minutes === null) return;
@@ -122,6 +136,7 @@ export function LogTimePanel({ projects, defaultProjectId, date, prefill, onLogg
   };
 
   return (
+    <>
     <form className={styles.form} onSubmit={handleSubmit}>
       <p className={styles.day}>Logging for {formatDay(date)}</p>
       <select
@@ -167,5 +182,7 @@ export function LogTimePanel({ projects, defaultProjectId, date, prefill, onLogg
       {message && <p className={styles.message} role="status">{message}</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
     </form>
+    <DayActivity date={date} onPick={handlePick} />
+    </>
   );
 }
