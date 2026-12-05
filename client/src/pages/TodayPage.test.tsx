@@ -13,7 +13,7 @@ import { timeEntriesApi } from "../api/time-entries";
 vi.mock("../api/today", () => ({ todayApi: { get: vi.fn() } }));
 vi.mock("../api/invoices", () => ({ invoicesApi: { autoDraft: vi.fn() } }));
 vi.mock("../api/projects", () => ({ projectsApi: { list: vi.fn() } }));
-vi.mock("../api/tasks", () => ({ tasksApi: { list: vi.fn(), create: vi.fn() } }));
+vi.mock("../api/tasks", () => ({ tasksApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() } }));
 vi.mock("../api/time-entries", () => ({ timeEntriesApi: { list: vi.fn(), create: vi.fn() } }));
 
 let nextId = 1;
@@ -191,5 +191,19 @@ describe("TodayPage", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.getByRole("button", { name: /^Mon 16/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Mon 23/ })).not.toBeInTheDocument();
+  });
+
+  it("edits a task from its popup and refreshes", async () => {
+    const t = task("Security review", { dueDate: "2026-12-04" });
+    vi.mocked(todayApi.get).mockResolvedValue(response({ due: { overdue: [], today: [t], thisWeek: [] } }));
+    vi.mocked(tasksApi.update).mockResolvedValue({ ...t, status: "done" });
+    renderPage();
+    await userEvent.click(await screen.findByText("Security review"));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.selectOptions(screen.getByDisplayValue("To Do"), "done");
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(tasksApi.update).toHaveBeenCalledWith(t.id, expect.objectContaining({ status: "done" }));
+    await waitFor(() => expect(todayApi.get).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

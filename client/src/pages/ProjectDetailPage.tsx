@@ -6,7 +6,7 @@ import { tasksApi } from "../api/tasks";
 import { timeEntriesApi } from "../api/time-entries"; // used for listing entries
 import { invoicesApi } from "../api/invoices";
 import { TasksTable } from "../components/TasksTable";
-import { TaskAttribution } from "../components/TaskAttribution";
+import { TaskModal } from "../components/TaskModal";
 import { RepoListField, type RepoLinks } from "../components/RepoListField";
 import { LinkedRepos } from "../components/LinkedRepos";
 import { Badge } from "../components/ui/Badge";
@@ -41,15 +41,10 @@ export function ProjectDetailPage() {
   const [editForm, setEditForm] = useState({ name: "", clientName: "", description: "", status: "active" as Project["status"], rateType: "hourly" as Project["rateType"], rate: "", startDate: "", autoInvoiceEnabled: false, autoInvoiceFrequencyDays: "14" });
   const [repoLinks, setRepoLinks] = useState<RepoLinks>({ repos: [], repoPaths: {} });
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [showTaskForm, setShowTaskForm] = useState(false);
+  const [taskModal, setTaskModal] = useState<{ task: Task | null } | null>(null);
   const [showEntryForm, setShowEntryForm] = useState(false);
-  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editingEntry, setEditingEntry] = useState<TimeEntry | null>(null);
-  const [taskForm, setTaskForm] = useState({ title: "", description: "", status: "todo" as Task["status"], dueDate: "" });
-  const [editingTaskMode, setEditingTaskMode] = useState(false);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [taskTimeLogs, setTaskTimeLogs] = useState<TimeEntry[]>([]);
-  const [loadingTaskLogs, setLoadingTaskLogs] = useState(false);
 
   useEffect(() => {
     projectsApi.get(projectId).then((p) => {
@@ -99,45 +94,17 @@ export function ProjectDetailPage() {
     }
   };
 
-  const openNewTask = () => {
-    setEditingTask(null);
-    setEditingTaskMode(true);
-    setTaskForm({ title: "", description: "", status: "todo", dueDate: "" });
-    setTaskTimeLogs([]);
-    setShowTaskForm(true);
-  };
-
-  const openEditTask = (t: Task) => {
-    setEditingTask(t);
-    setEditingTaskMode(false);
-    setTaskForm({ title: t.title, description: t.description ?? "", status: t.status, dueDate: t.dueDate ?? "" });
-    setShowTaskForm(true);
-    setLoadingTaskLogs(true);
-    timeEntriesApi.list({ taskId: t.id }).then(setTaskTimeLogs).catch(() => setTaskTimeLogs([])).finally(() => setLoadingTaskLogs(false));
-  };
+  const openNewTask = () => setTaskModal({ task: null });
+  const openEditTask = (t: Task) => setTaskModal({ task: t });
 
   const handleDeleteTask = async (t: Task) => {
     if (!confirm(`Delete "${t.title}"?`)) return;
     await tasksApi.delete(t.id);
     setTasks((prev) => prev.filter((task) => task.id !== t.id));
-    setShowTaskForm(false);
-    setEditingTask(null);
   };
 
-  const handleSubmitTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingTask) {
-      const updated = await tasksApi.update(editingTask.id, taskForm);
-      setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-    } else {
-      const created = await tasksApi.create({ ...taskForm, projectId, dueDate: taskForm.dueDate || null });
-      setTasks((prev) => [...prev, created]);
-    }
-    setShowTaskForm(false);
-    setEditingTask(null);
-    setTaskForm({ title: "", description: "", status: "todo", dueDate: "" });
-  };
-
+  const handleTaskSaved = (saved: Task) =>
+    setTasks((prev) => (prev.some((t) => t.id === saved.id) ? prev.map((t) => (t.id === saved.id ? saved : t)) : [...prev, saved]));
 
   const totalHours =
     entries.reduce((sum, e) => sum + (e.durationMin ?? 0), 0) / 60;
@@ -290,104 +257,14 @@ export function ProjectDetailPage() {
         </div>
       </div>
 
-      {showTaskForm && (
-        <Modal
-          title={editingTask ? editingTask.title : "Add Task"}
-          onClose={() => { setShowTaskForm(false); setEditingTaskMode(false); }}
-          headerSlot={editingTask && (
-            <button className={styles.notesToggle} onClick={() => setEditingTaskMode((v) => !v)}>
-              {editingTaskMode ? "Done" : "Edit"}
-            </button>
-          )}
-        >
-          {(!editingTask || editingTaskMode) ? (
-            <form onSubmit={handleSubmitTask}>
-              <Input
-                label="Title"
-                value={taskForm.title}
-                onChange={(e) =>
-                  setTaskForm((f) => ({ ...f, title: e.target.value }))
-                }
-                required
-              />
-              <Textarea
-                label="Description"
-                value={taskForm.description}
-                onChange={(e) =>
-                  setTaskForm((f) => ({ ...f, description: e.target.value }))
-                }
-              />
-              <Input
-                label="Due Date (optional)"
-                type="date"
-                value={taskForm.dueDate}
-                onChange={(e) => setTaskForm((f) => ({ ...f, dueDate: e.target.value }))}
-              />
-              <Select
-                label="Status"
-                value={taskForm.status}
-                onChange={(e) =>
-                  setTaskForm((f) => ({
-                    ...f,
-                    status: e.target.value as Task["status"],
-                  }))
-                }
-              >
-                <option value="todo">To Do</option>
-                <option value="in_progress">In Progress</option>
-                <option value="done">Done</option>
-              </Select>
-              <div style={{ display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
-                <Button type="submit">{editingTask ? "Save Changes" : "Add Task"}</Button>
-                {editingTask && (
-                  <Button type="button" onClick={() => handleDeleteTask(editingTask)}>Delete</Button>
-                )}
-              </div>
-            </form>
-          ) : (
-            <div className={styles.taskDetailView}>
-              <div className={styles.taskDetailMeta}>
-                <Badge value={editingTask.status} />
-                {editingTask.dueDate && (
-                  <span className={styles.dueDate}>Due {editingTask.dueDate}</span>
-                )}
-                <TaskAttribution task={editingTask} />
-              </div>
-              {editingTask.description && (
-                <p className={styles.taskDescription}>{editingTask.description}</p>
-              )}
-              <div className={styles.taskTimeLogs}>
-                <div className={styles.taskTimeLogsHeader}>
-                  <span className={styles.taskTimeLogsTitle}>Time Logs</span>
-                  {taskTimeLogs.length > 0 && (
-                    <span className={styles.taskTimeLogsTotal}>
-                      {((taskTimeLogs.reduce((s, e) => s + (e.durationMin ?? 0), 0)) / 60).toFixed(1)}h
-                    </span>
-                  )}
-                </div>
-                {loadingTaskLogs ? (
-                  <p className={styles.empty}>Loading…</p>
-                ) : taskTimeLogs.length === 0 ? (
-                  <p className={styles.empty}>No time logged for this task.</p>
-                ) : (
-                  <div className={styles.taskTimeLogsList}>
-                    {taskTimeLogs.map((entry) => (
-                      <div key={entry.id} className={styles.card}>
-                        <span className={styles.entryDate}>
-                          {entry.startedAt ? new Date(entry.startedAt).toLocaleDateString(undefined, { timeZone: "UTC" }) : "—"}
-                        </span>
-                        <span className={styles.entryHours}>
-                          {((entry.durationMin ?? 0) / 60).toFixed(2)}h
-                        </span>
-                        <span className={styles.entryNotes}>{entry.notes ?? "—"}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </Modal>
+      {taskModal && (
+        <TaskModal
+          task={taskModal.task}
+          projectId={projectId}
+          onClose={() => setTaskModal(null)}
+          onSaved={handleTaskSaved}
+          onDeleted={(t) => setTasks((prev) => prev.filter((task) => task.id !== t.id))}
+        />
       )}
 
       {showEditProject && (

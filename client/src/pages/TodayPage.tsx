@@ -3,10 +3,8 @@ import type { Project, TaskWithProject, TodayResponse } from "@job-tracker/share
 import { todayApi } from "../api/today";
 import { invoicesApi } from "../api/invoices";
 import { projectsApi } from "../api/projects";
-import { Modal } from "../components/ui/Modal";
-import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
-import { TaskAttribution } from "../components/TaskAttribution";
+import { TaskModal } from "../components/TaskModal";
 import { InvoiceCard } from "../components/today/InvoiceCard";
 import { DueTasks } from "../components/today/DueTasks";
 import { WeekStrip } from "../components/today/WeekStrip";
@@ -56,6 +54,10 @@ export function TodayPage() {
     projectsApi.list("active").then(setProjects).catch(console.error);
   }, [load]);
 
+  const refresh = () => {
+    if (data) load(data.weekStart).catch(console.error);
+  };
+
   const logTimeFor = (task: TaskWithProject) => {
     if (task.projectId === null) return;
     setPrefill({ projectId: task.projectId, task });
@@ -102,20 +104,14 @@ export function TodayPage() {
       )}
 
       {openTask && (
-        <Modal title={openTask.title} onClose={() => setOpenTask(null)}>
-          <div className={styles.taskMeta}>
-            <Badge value={openTask.status} />
-            <span className={styles.muted}>{openTask.projectName ?? "Business"}</span>
-            {openTask.dueDate && <span className={styles.muted}>Due {openTask.dueDate}</span>}
-            <TaskAttribution task={openTask} />
-          </div>
-          {openTask.description && <p className={styles.description}>{openTask.description}</p>}
-          {openTask.projectId !== null && (
-            <div className={styles.taskActions}>
-              <Button onClick={() => logTimeFor(openTask)}>Log time</Button>
-            </div>
-          )}
-        </Modal>
+        <TaskModal
+          task={openTask}
+          onClose={() => setOpenTask(null)}
+          onSaved={refresh}
+          onDeleted={refresh}
+          meta={<span className={styles.muted}>{openTask.projectName ?? "Business"}</span>}
+          actions={openTask.projectId !== null && <Button onClick={() => logTimeFor(openTask)}>Log time</Button>}
+        />
       )}
     </div>
   );
