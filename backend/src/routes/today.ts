@@ -4,7 +4,7 @@ import { getTableColumns } from "drizzle-orm";
 import { db } from "../db/client";
 import { invoices, projects, tasks, timeEntries } from "../db/schema/index";
 import { addDays, bucketWeek, classifyDue, mondayOf } from "../lib/today";
-import { isRealDateString } from "../lib/today-validate";
+import { isRealDate } from "../lib/agent-tasks";
 
 /** Aggregate data for the Today screen: due tasks, the week's hours, and invoices needing attention. */
 export const todayRouter = new Hono();
@@ -17,7 +17,7 @@ function localToday(): string {
 todayRouter.get("/", async (c) => {
   const today = localToday();
   const weekParam = c.req.query("weekStart");
-  if (weekParam !== undefined && !isRealDateString(weekParam)) {
+  if (weekParam !== undefined && !isRealDate(weekParam)) {
     return c.json({ error: "weekStart must be a real date in YYYY-MM-DD format" }, 400);
   }
   const weekStart = mondayOf(weekParam ?? today);

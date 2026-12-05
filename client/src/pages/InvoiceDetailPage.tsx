@@ -77,8 +77,8 @@ export function InvoiceDetailPage() {
     0,
   );
 
-  // An invoice is reached either from a project's Invoices tab or from the
-  // Invoices tab of Reports, so "back" depends on where the user came from.
+  // An invoice is reached either from a project's Invoices tab, the Invoices
+  // page or the Today page, so "back" depends on where the user came from.
   // Opening the URL directly carries no origin — fall back to the project that
   // owns the invoice, which is always somewhere real.
   const origin = location.state as { from?: string; label?: string } | null;
