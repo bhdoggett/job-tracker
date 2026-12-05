@@ -32,6 +32,7 @@ interface Props {
 export function TaskCombobox({ tasks, value, onChange, onCreate }: Props) {
   const [query, setQuery] = useState(value?.title ?? "");
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const taskItems = useMemo<Item[]>(
     () => tasks.map((t) => ({ key: `task:${t.id}`, label: t.title, task: t })),
@@ -48,20 +49,28 @@ export function TaskCombobox({ tasks, value, onChange, onCreate }: Props) {
 
   const handleValueChange = async (item: Item | null) => {
     if (item?.create) {
+      const title = item.create;
       setCreating(true);
+      setCreateError(null);
       try {
-        const task = await onCreate(item.create);
+        const task = await onCreate(title);
         onChange(task);
         setQuery(task.title);
+      } catch (err) {
+        // Base UI resets the input when the popup closes; put the typed title back.
+        setCreateError(err instanceof Error ? err.message : "Could not create the task");
+        setQuery(title);
       } finally {
         setCreating(false);
       }
       return;
     }
+    setCreateError(null);
     onChange(item?.task ?? null);
   };
 
   return (
+    <>
     <Combobox.Root
       items={items}
       value={selected}
@@ -99,5 +108,11 @@ export function TaskCombobox({ tasks, value, onChange, onCreate }: Props) {
         </Combobox.Positioner>
       </Combobox.Portal>
     </Combobox.Root>
+    {createError && (
+      <p className={styles.error} role="alert">
+        {createError}
+      </p>
+    )}
+    </>
   );
 }

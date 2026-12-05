@@ -49,3 +49,9 @@
   font-size: 0.8rem;
   color: var(--color-danger);
 }
+
+.day {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}

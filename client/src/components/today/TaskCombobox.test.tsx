@@ -52,4 +52,16 @@ describe("TaskCombobox", () => {
     expect(await screen.findAllByRole("option")).toHaveLength(1);
     expect(screen.getByRole("option", { name: '+ Create task "Plan"' })).toBeInTheDocument();
   });
+
+  it("shows an error and keeps the typed title when creating fails", async () => {
+    const onCreate = vi.fn().mockRejectedValue(new Error("Server said no"));
+    const onChange = vi.fn();
+    render(<TaskCombobox tasks={[]} value={null} onChange={onChange} onCreate={onCreate} />);
+    const input = screen.getByRole("combobox", { name: "Task" });
+    await userEvent.type(input, "New thing");
+    await userEvent.click(await screen.findByRole("option", { name: '+ Create task "New thing"' }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server said no");
+    expect(input).toHaveValue("New thing");
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

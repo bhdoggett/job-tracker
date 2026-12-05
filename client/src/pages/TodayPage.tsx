@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Project, TaskWithProject, TodayResponse } from "@job-tracker/shared";
 import { todayApi } from "../api/today";
 import { invoicesApi } from "../api/invoices";
@@ -26,16 +26,22 @@ export function TodayPage() {
   const [openTask, setOpenTask] = useState<TaskWithProject | null>(null);
   const [prefill, setPrefill] = useState<{ projectId: number; task: TaskWithProject } | null>(null);
 
+  const latestRequest = useRef(0);
+  const shownWeek = useRef<string | null>(null);
+
   const load = useCallback(async (weekStart?: string) => {
+    const request = ++latestRequest.current;
     const next = await todayApi.get(weekStart);
-    setData((prev) => {
-      // New week: default to today in the current week, else that week's Friday.
-      if (!prev || prev.weekStart !== next.weekStart) {
-        const isCurrentWeek = next.today >= next.weekStart && next.today <= addDays(next.weekStart, 6);
-        setSelectedDate(isCurrentWeek ? next.today : addDays(next.weekStart, 4));
-      }
-      return next;
-    });
+    // A newer load started while this one was in flight: drop this response.
+    if (request !== latestRequest.current) return;
+    if (shownWeek.current !== next.weekStart) {
+      // New week: today if it is a weekday of this week, else that week's Friday.
+      const friday = addDays(next.weekStart, 4);
+      const isWeekdayThisWeek = next.today >= next.weekStart && next.today <= friday;
+      setSelectedDate(isWeekdayThisWeek ? next.today : friday);
+      shownWeek.current = next.weekStart;
+    }
+    setData(next);
   }, []);
 
   useEffect(() => {

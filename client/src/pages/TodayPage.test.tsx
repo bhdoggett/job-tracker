@@ -161,4 +161,34 @@ describe("TodayPage", () => {
       expect.objectContaining({ projectId: 3, startedAt: "2026-12-04T00:00:00.000Z", durationMin: 60 })
     );
   });
+
+  it("on a weekend defaults to Friday and logs there", async () => {
+    vi.mocked(todayApi.get).mockResolvedValue(response({ today: "2026-12-05" }));
+    renderPage();
+    expect(await screen.findByRole("button", { name: /^Fri 4/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Logging for Fri, Dec 4/)).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: "Hours" }), "2");
+    await userEvent.click(screen.getByRole("button", { name: "Log" }));
+    await waitFor(() =>
+      expect(timeEntriesApi.create).toHaveBeenCalledWith(expect.objectContaining({ startedAt: "2026-12-04T00:00:00.000Z" }))
+    );
+    expect(await screen.findByText("Logged 2h on Fri, Dec 4")).toBeInTheDocument();
+  });
+
+  it("ignores an older week response that arrives after a newer one", async () => {
+    let resolveSlow: (r: TodayResponse) => void = () => {};
+    vi.mocked(todayApi.get)
+      .mockResolvedValueOnce(response())
+      .mockImplementationOnce(() => new Promise((r) => { resolveSlow = r; }))
+      .mockResolvedValueOnce(response({ weekStart: "2026-11-16", week: week.map((d, i) => ({ ...d, date: `2026-11-${16 + i}` })) }));
+    renderPage();
+    const prev = await screen.findByRole("button", { name: "Previous week" });
+    await userEvent.click(prev);
+    await userEvent.click(prev);
+    expect(await screen.findByRole("button", { name: /^Mon 16/ })).toBeInTheDocument();
+    resolveSlow(response({ weekStart: "2026-11-23", week: week.map((d, i) => ({ ...d, date: `2026-11-${23 + i}` })) }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByRole("button", { name: /^Mon 16/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Mon 23/ })).not.toBeInTheDocument();
+  });
 });

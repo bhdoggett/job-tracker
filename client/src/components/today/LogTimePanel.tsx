@@ -16,6 +16,13 @@ export function parseHours(input: string): number | null {
 
 const RECENT_DAYS = 30;
 
+const DAY_LABEL = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
+/** "2026-12-04" -> "Fri, Dec 4" */
+export function formatDay(date: string): string {
+  return DAY_LABEL.format(new Date(`${date}T00:00:00Z`));
+}
+
 interface Props {
   projects: Project[];
   defaultProjectId: number | null;
@@ -99,7 +106,7 @@ export function LogTimePanel({ projects, defaultProjectId, date, prefill, onLogg
         durationMin: minutes,
         notes: notes.trim() || null,
       });
-      setMessage(`Logged ${(minutes / 60).toFixed(2).replace(/\.?0+$/, "")}h`);
+      setMessage(`Logged ${(minutes / 60).toFixed(2).replace(/\.?0+$/, "")}h on ${formatDay(date)}`);
       setHours("");
       setNotes("");
       setTask(null);
@@ -114,6 +121,7 @@ export function LogTimePanel({ projects, defaultProjectId, date, prefill, onLogg
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
+      <p className={styles.day}>Logging for {formatDay(date)}</p>
       <select
         className={styles.select}
         aria-label="Project"
