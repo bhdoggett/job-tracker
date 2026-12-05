@@ -134,7 +134,7 @@ export function createBitbucketClient({ token, workspaces, fetchImpl = fetch as 
       return pr ? mapBitbucketPr(pr, repo, id, false) : null;
     },
 
-    async listMyCommits(repo, from, to, prBranches) {
+    async listMyCommits(repo, from, to, prs) {
       // /commits covers all branches, newest first, with no date filter: page until older than `from`.
       const { id } = await me();
       const out: HostCommit[] = [];
@@ -149,11 +149,11 @@ export function createBitbucketClient({ token, workspaces, fetchImpl = fetch as 
         const last = values[values.length - 1];
         if (!last || new Date(last.date) < from) break;
       }
-      // Label commits with the PR branch they sit on (one page of each branch's history).
-      for (const branch of out.length > 0 ? prBranches : []) {
-        const page = await get(`/repositories/${repo}/commits/${encodeURIComponent(branch)}?pagelen=50`);
-        const onBranch = new Set<string>((page?.values ?? []).map((c: Json) => c.hash));
-        for (const c of out) if (!c.branch && onBranch.has(c.sha)) c.branch = branch;
+      // Label commits with the branch of the PR that contains them (one page of each PR's commits).
+      for (const pr of out.length > 0 ? prs : []) {
+        const page = await get(`/repositories/${repo}/pullrequests/${pr.number}/commits?pagelen=100`);
+        const inPr = new Set<string>((page?.values ?? []).map((c: Json) => c.hash));
+        for (const c of out) if (!c.branch && inPr.has(c.sha)) c.branch = pr.branch;
       }
       return out;
     },

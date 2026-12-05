@@ -35,7 +35,7 @@ export function getIntegrationStatus(): IntegrationStatus[] {
 }
 
 /** Active projects' linked repos with a known host, grouped by host. */
-async function reposByHost(db: Db): Promise<Map<GitHost, string[]>> {
+export async function reposByHost(db: Db): Promise<Map<GitHost, string[]>> {
   const out = new Map<GitHost, string[]>();
   const active = await db.select().from(projects).where(eq(projects.status, "active"));
   for (const p of active) {

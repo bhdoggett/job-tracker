@@ -138,17 +138,17 @@ describe("createBitbucketClient", () => {
     expect(commits.map((x) => x.sha)).toEqual(["in"]);
   });
 
-  it("labels day commits with the PR branch they are on", async () => {
+  it("labels day commits with the branch of the PR that contains them", async () => {
     const c = (hash: string) => ({ hash, message: hash, date: "2026-12-03T15:00:00Z", author: { user: { uuid: ME } }, links: { html: { href: hash } } });
     const { fetchImpl, calls } = fakeFetch({
       "/2.0/user": { uuid: ME, display_name: "Ben" },
-      "/commits/feat%2Fx": { values: [{ hash: "on-branch" }] },
+      "/pullrequests/5/commits": { values: [{ hash: "on-branch" }] },
       "/commits?": { values: [c("on-branch"), c("elsewhere")] },
     });
     const client = createBitbucketClient({ token: TOKEN, workspaces: [], fetchImpl });
-    const commits = await client.listMyCommits("theotech/r", new Date("2026-12-03T05:00:00Z"), new Date("2026-12-04T05:00:00Z"), ["feat/x"]);
+    const commits = await client.listMyCommits("theotech/r", new Date("2026-12-03T05:00:00Z"), new Date("2026-12-04T05:00:00Z"), [{ number: 5, branch: "feat/x" }]);
     expect(commits.map((x) => [x.sha, x.branch])).toEqual([["on-branch", "feat/x"], ["elsewhere", null]]);
-    expect(calls.filter((x) => x.url.includes("/commits/feat%2Fx"))).toHaveLength(1);
+    expect(calls.filter((x) => x.url.includes("/pullrequests/5/commits"))).toHaveLength(1);
   });
 
   it("lists repos from env workspaces plus extra owners, de-duplicated", async () => {

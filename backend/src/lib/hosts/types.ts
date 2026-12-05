@@ -37,7 +37,11 @@ export interface GitHostClient {
   listPullRequests(repo: string, updatedSince: Date): Promise<HostPr[]>;
   getPullRequest(repo: string, number: number): Promise<HostPr | null>;
   /** The user's commits in [from, to), including commits on the given PR branches. */
-  listMyCommits(repo: string, from: Date, to: Date, prBranches: string[]): Promise<HostCommit[]>;
+  /**
+   * My commits in [from, to). Commits that belong to one of `prs` (by the PR's own commit list)
+   * are labelled with that PR's branch; a branch's history can't be used, as it includes the main branch.
+   */
+  listMyCommits(repo: string, from: Date, to: Date, prs: { number: number; branch: string }[]): Promise<HostCommit[]>;
 }
 
 /** Credentials are missing, expired or lack a scope. */

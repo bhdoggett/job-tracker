@@ -145,14 +145,18 @@ export function createGithubClient({ getToken = ghAuthToken, fetchImpl = fetch a
       return mapGithubPr(p, reviews, id, repo, false);
     },
 
-    async listMyCommits(repo, from, to, prBranches) {
+    async listMyCommits(repo, from, to, prs) {
       const { id } = await me();
       const range = `author=${encodeURIComponent(id)}&since=${from.toISOString()}&until=${to.toISOString()}&per_page=100`;
       const bySha = new Map<string, HostCommit>();
       for (const c of await commits(`/repos/${repo}/commits?${range}`, repo, null, from, to)) bySha.set(c.sha, c);
-      for (const branch of prBranches) {
-        for (const c of await commits(`/repos/${repo}/commits?sha=${encodeURIComponent(branch)}&${range}`, repo, branch, from, to)) {
-          bySha.set(c.sha, { ...c, branch });
+      // The PR's own commits: covers unmerged branch work and labels it with the PR's branch.
+      for (const pr of prs) {
+        const rows: Json[] = (await get(`/repos/${repo}/pulls/${pr.number}/commits?per_page=100`)) ?? [];
+        for (const row of rows) {
+          if (row.author?.login !== id) continue;
+          const c = mapGithubCommit(row, repo, pr.branch);
+          if (c.at >= from && c.at < to) bySha.set(c.sha, c);
         }
       }
       return [...bySha.values()];

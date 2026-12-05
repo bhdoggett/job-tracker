@@ -93,15 +93,16 @@ describe("createGithubClient", () => {
     expect(calls.some((c) => c.url.includes("/pulls/10/reviews"))).toBe(false);
   });
 
-  it("lists my commits on the default branch and PR branches, de-duplicated", async () => {
-    const commit = (sha: string, date = "2026-12-03T15:00:00Z") => ({ sha, html_url: sha, commit: { message: sha, author: { date } } });
+  it("lists my commits on the default branch and in my PRs, labelled with the PR's branch, de-duplicated", async () => {
+    const commit = (sha: string, date = "2026-12-03T15:00:00Z", login = "bhdoggett") =>
+      ({ sha, html_url: sha, author: { login }, commit: { message: sha, author: { date } } });
     const { fetchImpl, calls } = fakeFetch([
-      ["/commits?sha=feat%2Fx", [commit("b"), commit("c"), commit("old", "2026-11-01T00:00:00Z")]],
+      ["/pulls/7/commits", [commit("b"), commit("c"), commit("old", "2026-11-01T00:00:00Z"), commit("theirs", undefined, "someone")]],
       ["/commits?author=", [commit("a"), commit("b")]],
       ["/user", { login: "bhdoggett", name: "Ben" }],
     ]);
     const client = createGithubClient({ getToken, fetchImpl });
-    const commits = await client.listMyCommits("o/r", new Date("2026-12-03T05:00:00Z"), new Date("2026-12-04T05:00:00Z"), ["feat/x"]);
+    const commits = await client.listMyCommits("o/r", new Date("2026-12-03T05:00:00Z"), new Date("2026-12-04T05:00:00Z"), [{ number: 7, branch: "feat/x" }]);
     expect(commits.map((c) => [c.sha, c.branch])).toEqual([["a", null], ["b", "feat/x"], ["c", "feat/x"]]);
     expect(calls.find((c) => c.url.includes("/commits?author="))!.url).toContain("author=bhdoggett");
   });
