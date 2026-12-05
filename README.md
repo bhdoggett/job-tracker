@@ -104,7 +104,8 @@ Coding agents can log follow-up tasks onto a job by git repo. Link a repo to a j
 
 | Field | Required | Notes |
 |---|---|---|
-| `repo` | yes | `owner/name` or git remote URL; matched case-insensitively, host ignored |
+| `repo` | one of `repo` / `project` | `owner/name` or git remote URL; matched case-insensitively, host ignored |
+| `project` | one of `repo` / `project` | active project name, matched case-insensitively (for agents without a repo, e.g. meeting notes) |
 | `title` | yes | 1–255 chars |
 | `createdBy` | yes | name of the agent adding the task |
 | `description` | no | markdown ok |
@@ -112,11 +113,13 @@ Coding agents can log follow-up tasks onto a job by git repo. Link a repo to a j
 | `dueDate` | no | `YYYY-MM-DD` |
 | `sourceRef` | no | PR URL, branch, or commit |
 
-Responses: `201 { task, project }`, `400 { error, fields }`, `404` repo not linked, `409` repo linked to multiple jobs.
+Responses: `201 { task, project }`, `400 { error, fields }` (including both or neither of `repo`/`project`), `404` repo not linked or no active project with that name, `409` more than one match.
 
-`GET /api/agent/projects?repo=<repo>` returns the job a repo resolves to.
+`GET /api/agent/projects?repo=<repo>` returns the job a repo resolves to. `GET /api/agent/projects` with no query lists active projects.
 
-The server listens on `PORT` from `.env` (default `3001`). For Claude Code, a `jobz-followup` skill in `~/.claude/skills/` teaches agents when and how to call this.
+`GET /api/agent/tasks?repo=<repo>` or `?project=<name>` lists a job's tasks. `POST /api/agent/time-entries` logs hours the user reports against a repo's job (see the skill for the body).
+
+The server listens on `PORT` from `.env` (default `3001`; the Electron app and Vite proxy expect `3300`). For Claude Code, a `jobz-followup` skill in `~/.claude/skills/` teaches agents when and how to call this.
 
 ## Database commands
 

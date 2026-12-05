@@ -50,7 +50,15 @@ export const repoField = z
   });
 
 const agentTaskSchema = z.object({
-  repo: repoField,
+  // Exactly one of repo (coding agents) or project name (e.g. meeting notes, no repo).
+  repo: repoField.nullish().transform((v) => v ?? null),
+  project: z
+    .string({ error: "project must be a project name" })
+    .trim()
+    .min(1, "project must not be blank")
+    .max(255, "project must be at most 255 characters")
+    .nullish()
+    .transform((v) => v ?? null),
   title: z
     .string({ error: "title is required" })
     .trim()
@@ -74,7 +82,19 @@ const agentTaskSchema = z.object({
     })
     .transform((v) => v ?? null),
   sourceRef: optionalText,
+}).superRefine((v, ctx) => {
+  if (v.repo && v.project) {
+    ctx.addIssue({ code: "custom", path: ["project"], message: "Send either repo or project, not both" });
+  } else if (!v.repo && !v.project) {
+    ctx.addIssue({ code: "custom", path: ["repo"], message: "repo or project is required" });
+  }
 });
+
+/** Projects whose name matches `name`, ignoring case and surrounding spaces. */
+export function matchProjectsByName<T extends { name: string }>(projects: T[], name: string): T[] {
+  const wanted = name.trim().toLocaleLowerCase();
+  return projects.filter((p) => p.name.trim().toLocaleLowerCase() === wanted);
+}
 
 export type AgentTaskInput = z.output<typeof agentTaskSchema>;
 

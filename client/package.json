@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@job-tracker/shared": "*",
     "@tiptap/pm": "^3.22.3",
     "@tiptap/react": "^3.22.3",

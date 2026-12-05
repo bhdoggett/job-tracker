@@ -87,7 +87,7 @@ export function TimesheetsPage({ embedded }: { embedded?: boolean } = {}) {
       {/* Screen controls — hidden when printing */}
       {!embedded ? (
         <div className={styles.controls}>
-          <h1 className={styles.title}>Timesheets</h1>
+          <h1 className={styles.title}>Time</h1>
           <div className={styles.filters}>
             <Select
               label="Project"

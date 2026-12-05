@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { and, arrayContains, asc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/client";
 import { projects, tasks, timeEntries, timeEntryTasks } from "../db/schema/index";
-import { normalizeRepo, parseAgentTask } from "../lib/agent-tasks";
+import { normalizeRepo, parseAgentTask, matchProjectsByName } from "../lib/agent-tasks";
 import { parseAgentTimeEntry } from "../lib/agent-time";
 import { resolveFolderRepo, pickFolderNative } from "../lib/repo-folder";
 
@@ -21,6 +21,37 @@ async function findProjectsByRepo(repo: string) {
 }
 
 type ProjectRef = Awaited<ReturnType<typeof findProjectsByRepo>>[number];
+
+async function activeProjects() {
+  return db
+    .select({ id: projects.id, name: projects.name, clientName: projects.clientName })
+    .from(projects)
+    .where(eq(projects.status, "active"))
+    .orderBy(asc(projects.name));
+}
+
+/** Resolves an active project by name, or an error response for 0 or >1 matches. */
+async function resolveProjectByName(
+  c: Context,
+  name: string
+): Promise<{ project: ProjectRef } | { response: Response }> {
+  const active = await activeProjects();
+  const matches = matchProjectsByName(active, name);
+  if (matches.length === 0) {
+    return {
+      response: c.json(
+        { error: `No active project named "${name}"`, projects: active.map((p) => p.name) },
+        404
+      ),
+    };
+  }
+  if (matches.length > 1) {
+    return {
+      response: c.json({ error: `More than one active project is named "${name}"`, projects: matches }, 409),
+    };
+  }
+  return { project: matches[0] };
+}
 
 /** Returns the single matching project, or an error response for 0 or >1 matches. */
 async function resolveProject(
@@ -61,7 +92,9 @@ agentRouter.post("/tasks", async (c) => {
   if (!parsed.ok) return c.json({ error: "Invalid task", fields: parsed.fields }, 400);
   const input = parsed.value;
 
-  const resolved = await resolveProject(c, input.repo);
+  const resolved = input.repo
+    ? await resolveProject(c, input.repo)
+    : await resolveProjectByName(c, input.project ?? "");
   if ("response" in resolved) return resolved.response;
 
   const [task] = await db
@@ -82,10 +115,25 @@ agentRouter.post("/tasks", async (c) => {
 
 agentRouter.get("/tasks", async (c) => {
   const raw = c.req.query("repo");
+  const projectName = c.req.query("project")?.trim();
+  if (raw !== undefined && projectName) {
+    return c.json({ error: "Send either repo or project, not both" }, 400);
+  }
+  // By project name: for agents without a repo (e.g. meeting notes) checking for duplicates.
+  if (projectName) {
+    const byName = await resolveProjectByName(c, projectName);
+    if ("response" in byName) return byName.response;
+    const rows = await db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.projectId, byName.project.id))
+      .orderBy(asc(tasks.id));
+    return c.json({ project: byName.project, tasks: rows });
+  }
   const repo = raw ? normalizeRepo(raw) : null;
   if (!repo) {
     return c.json(
-      { error: 'repo query param must be "owner/name" or a git remote URL' },
+      { error: 'repo or project query param is required (repo as "owner/name" or a git remote URL)' },
       400
     );
   }
@@ -170,6 +218,8 @@ agentRouter.post("/time-entries", async (c) => {
 
 agentRouter.get("/projects", async (c) => {
   const raw = c.req.query("repo");
+  // No repo: list active projects so an agent without a repo (e.g. meeting notes) can pick one.
+  if (raw === undefined) return c.json({ projects: await activeProjects() });
   const repo = raw ? normalizeRepo(raw) : null;
   if (!repo) {
     return c.json(

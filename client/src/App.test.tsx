@@ -59,6 +59,19 @@ vi.mock("./api/time-entries", () => ({
 vi.mock("./api/expenses", () => ({
   expensesApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn() },
 }));
+vi.mock("./api/today", () => ({
+  todayApi: {
+    get: vi.fn().mockResolvedValue({
+      today: "2026-12-04",
+      weekStart: "2026-11-30",
+      due: { overdue: [], today: [], thisWeek: [] },
+      undated: [],
+      week: [],
+      invoices: { drafts: [], unpaid: [] },
+      lastProjectId: null,
+    }),
+  },
+}));
 vi.mock("./api/docs", () => ({ docsApi: { list: vi.fn().mockResolvedValue([]) } }));
 vi.mock("./api/profile", () => ({ profileApi: { get: vi.fn().mockResolvedValue(null) } }));
 
@@ -85,35 +98,41 @@ describe("App routing", () => {
     expect(await screen.findByText("INV-2026-001")).toBeInTheDocument();
   });
 
-  // The four report pages are rendered as tabs inside /reports, not as standalone
-  // routes. An old bookmark to one of them must not present as a crash.
-  it.each(["/invoices", "/tasks", "/timesheets", "/expenses", "/no-such-page"])(
-    "redirects %s to projects instead of rendering blank",
-    async (path) => {
-      renderAt(path);
-      expect(await screen.findByRole("heading", { name: /projects/i })).toBeInTheDocument();
-    }
-  );
+  it.each(["/", "/no-such-page"])("lands on Today at %s", async (path) => {
+    renderAt(path);
+    expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["/tasks", "Tasks"],
+    ["/time", "Time"],
+    ["/invoices", "Invoices"],
+  ])("renders %s as its own page", async (path, heading) => {
+    renderAt(path);
+    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+  });
 });
 
-describe("Reports tab is driven by the URL", () => {
+describe("Old Reports links redirect to the new pages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("opens the invoices tab when ?tab=invoices", async () => {
-    renderAt("/reports?tab=invoices");
-    expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Invoices" })).toHaveAttribute(
-      "aria-current",
-      "page"
-    );
+  it.each([
+    ["/reports?tab=tasks", "Tasks"],
+    ["/reports?tab=timesheets", "Time"],
+    ["/reports?tab=invoices", "Invoices"],
+    ["/reports", "Tasks"],
+    ["/time-entries", "Time"],
+  ])("%s -> %s", async (path, heading) => {
+    renderAt(path);
+    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
   });
 
-  it("falls back to the default tab for an unknown tab value", async () => {
-    renderAt("/reports?tab=nonsense");
-    expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Tasks" })).toHaveAttribute("aria-current", "page");
+  it("sends /reports?tab=expenses to the Business expenses tab", async () => {
+    renderAt("/reports?tab=expenses");
+    expect(await screen.findByRole("heading", { name: "Business" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Expenses" })).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -136,20 +155,16 @@ describe("Invoice detail back button", () => {
     vi.clearAllMocks();
   });
 
-  it("returns to Reports on the invoices tab when that is where you came from", async () => {
+  it("returns to Invoices when that is where you came from", async () => {
     renderAt({
       pathname: "/invoices/1",
-      state: { from: "/reports?tab=invoices", label: "Reports" },
+      state: { from: "/invoices", label: "Invoices" },
     });
 
-    const back = await screen.findByRole("button", { name: /← reports/i });
+    const back = await screen.findByRole("button", { name: /← invoices/i });
     await userEvent.click(back);
 
-    expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Invoices" })).toHaveAttribute(
-      "aria-current",
-      "page"
-    );
+    expect(await screen.findByRole("heading", { name: "Invoices" })).toBeInTheDocument();
   });
 
   it("returns to the project on its invoices tab when that is where you came from", async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeRepo, normalizeRepos, parseAgentTask, cleanRepoPaths } from "./agent-tasks";
+import { normalizeRepo, normalizeRepos, parseAgentTask, cleanRepoPaths, matchProjectsByName } from "./agent-tasks";
 
 describe("normalizeRepo", () => {
   it.each([
@@ -31,7 +31,7 @@ describe("parseAgentTask", () => {
   it("applies defaults", () =>
     expect(parseAgentTask(base)).toEqual({
       ok: true,
-      value: { ...base, description: null, status: "todo", dueDate: null, sourceRef: null },
+      value: { ...base, project: null, description: null, status: "todo", dueDate: null, sourceRef: null },
     }));
 
   it("normalizes repo in output", () => {
@@ -68,4 +68,30 @@ describe("cleanRepoPaths", () => {
       cleanRepoPaths(["a/b", "c/d"], { "A/B": "/code/b", "x/y": "/code/y", "c/d": 5 })
     ).toEqual({ "a/b": "/code/b" }));
   it("handles non-object input", () => expect(cleanRepoPaths(["a/b"], null)).toEqual({}));
+});
+
+describe("parseAgentTask with project", () => {
+  it("accepts project instead of repo", () => {
+    const r = parseAgentTask({ project: " Spfio: Ongoing ", title: "t", createdBy: "c" });
+    expect(r.ok && r.value).toMatchObject({ project: "Spfio: Ongoing", repo: null });
+  });
+  it("rejects both repo and project", () => {
+    const r = parseAgentTask({ repo: "a/b", project: "X", title: "t", createdBy: "c" });
+    expect(!r.ok && r.fields.project).toBeTruthy();
+  });
+  it("rejects neither", () => {
+    const r = parseAgentTask({ title: "t", createdBy: "c" });
+    expect(!r.ok && r.fields.repo).toBeTruthy();
+  });
+  it("rejects a blank project", () => {
+    const r = parseAgentTask({ project: "  ", title: "t", createdBy: "c" });
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("matchProjectsByName", () => {
+  const ps = [{ name: "Spfio: Ongoing" }, { name: "Acme" }, { name: "acme" }];
+  it("matches case-insensitively, trimmed", () => expect(matchProjectsByName(ps, "  spfio: ongoing ")).toHaveLength(1));
+  it("returns all duplicates", () => expect(matchProjectsByName(ps, "ACME")).toHaveLength(2));
+  it("returns none", () => expect(matchProjectsByName(ps, "nope")).toEqual([]));
 });

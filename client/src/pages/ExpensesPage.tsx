@@ -225,7 +225,12 @@ export function ExpensesPage({ embedded }: { embedded?: boolean } = {}) {
 
   return (
     <div>
-      {!embedded && (
+      {embedded ? (
+        <div className={styles.toolbar}>
+          <span className={styles.total}>${total.toFixed(2)} total</span>
+          <Button size="sm" onClick={openNew}>Add Expense</Button>
+        </div>
+      ) : (
         <div className={styles.header}>
           <h1 className={styles.title}>
             Expenses <span className={styles.total}>${total.toFixed(2)} total</span>
