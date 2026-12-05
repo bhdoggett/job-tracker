@@ -15,4 +15,6 @@ export const tasksApi = {
   update: (id: number, data: Partial<Task>) =>
     api.patch<Task>(`/api/tasks/${id}`, data),
   delete: (id: number) => api.delete<{ success: boolean }>(`/api/tasks/${id}`),
+  /** "Keep open" on the merged-PR prompt. */
+  keepOpen: (id: number) => api.post<Task>(`/api/tasks/${id}/keep-open`, {}),
 };

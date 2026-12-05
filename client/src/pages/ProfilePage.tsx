@@ -4,6 +4,7 @@ import { profileApi } from "../api/profile";
 import { Input, Textarea } from "../components/ui/Input";
 import { Button } from "../components/ui/Button";
 import { BackupSection } from "../components/BackupSection";
+import { IntegrationsSection } from "../components/IntegrationsSection";
 import styles from "./ProfilePage.module.css";
 
 const EMPTY: Partial<Profile> & { ein: string } = {
@@ -129,6 +130,7 @@ export function ProfilePage() {
         </div>
       </form>
 
+      <IntegrationsSection />
       <BackupSection />
     </div>
     </>

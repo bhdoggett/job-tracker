@@ -7,7 +7,7 @@ import { TaskCombobox, sortTasksForPicker } from "./TaskCombobox";
 let id = 1;
 const task = (title: string, dueDate: string | null = null): Task => ({
   id: id++, projectId: 3, title, description: null, status: "todo", dueDate,
-  createdBy: null, sourceRef: null, createdAt: "", updatedAt: "",
+  createdBy: null, sourceRef: null, prAutoLinkedAt: null, mergePromptDismissedAt: null, createdAt: "", updatedAt: "",
 });
 
 describe("sortTasksForPicker", () => {

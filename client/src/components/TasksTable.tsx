@@ -47,6 +47,11 @@ export function TasksTable({ tasks, onRowClick, onDelete, showProject, getProjec
       <td>
         <span className={styles.titleCell}>
           {t.title}
+          {t.prStates && t.prStates.length > 0 && (
+            <span className={t.prStates.includes("open") ? styles.prOpen : styles.prMerged}>
+              {t.prStates.includes("open") ? "PR open" : "PR merged"}
+            </span>
+          )}
           <TaskAttribution task={t} compact />
         </span>
       </td>

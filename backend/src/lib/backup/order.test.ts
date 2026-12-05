@@ -6,7 +6,7 @@ import { insertOrder, deleteOrder, tableByName, hasSerialPrimaryKey } from "./or
 import * as schema from "../../db/schema/index";
 
 describe("insertOrder", () => {
-  it("includes exactly the 10 application tables", () => {
+  it("includes exactly the 12 application tables", () => {
     const order = insertOrder();
     expect([...order].sort()).toEqual([
       "docs",
@@ -16,6 +16,8 @@ describe("insertOrder", () => {
       "invoices",
       "profile",
       "projects",
+      "pull_requests",
+      "task_pull_requests",
       "tasks",
       "time_entries",
       "time_entry_tasks",
@@ -82,5 +84,6 @@ describe("hasSerialPrimaryKey", () => {
   it("is false for the composite-primary-key join tables", () => {
     expect(hasSerialPrimaryKey("time_entry_tasks")).toBe(false);
     expect(hasSerialPrimaryKey("invoice_time_entries")).toBe(false);
+    expect(hasSerialPrimaryKey("task_pull_requests")).toBe(false);
   });
 });

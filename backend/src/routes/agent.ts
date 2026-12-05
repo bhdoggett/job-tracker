@@ -6,6 +6,8 @@ import { projects, tasks, timeEntries, timeEntryTasks } from "../db/schema/index
 import { normalizeRepo, parseAgentTask, matchProjectsByName } from "../lib/agent-tasks";
 import { parseAgentTimeEntry } from "../lib/agent-time";
 import { resolveFolderRepo, pickFolderNative } from "../lib/repo-folder";
+import { linkTaskToPr } from "../lib/agent-pr";
+import { getHostClients } from "../lib/hosts/index";
 
 /**
  * Endpoints for coding agents working in a git repo: list and log tasks, and
@@ -110,7 +112,12 @@ agentRouter.post("/tasks", async (c) => {
     })
     .returning();
 
-  return c.json({ task, project: resolved.project }, 201);
+  if (!input.prUrl) return c.json({ task, project: resolved.project, pullRequest: null }, 201);
+  const link = await linkTaskToPr(db, getHostClients(), task.id, input.prUrl);
+  return c.json(
+    { task, project: resolved.project, pullRequest: link.pullRequest, ...(link.error ? { prError: link.error } : {}) },
+    201
+  );
 });
 
 agentRouter.get("/tasks", async (c) => {
@@ -239,7 +246,7 @@ agentRouter.post("/resolve-folder", async (c) => {
   if (!path) return c.json({ error: "path is required" }, 400);
   const result = await resolveFolderRepo(path);
   if (!result.ok) return c.json({ error: result.error }, 400);
-  return c.json({ repo: result.repo, path });
+  return c.json({ repo: result.repo, path, host: result.host });
 });
 
 /** Opens the native folder dialog on this machine. Resolves when the user picks or cancels. */

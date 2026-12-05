@@ -26,6 +26,10 @@ export const tasks = pgTable("tasks", {
   dueDate: date("due_date"),
   createdBy: varchar("created_by", { length: 100 }),
   sourceRef: text("source_ref"),
+  /** Set once auto-linking from source_ref has run for this task; manual unlinks are then left alone. */
+  prAutoLinkedAt: timestamp("pr_auto_linked_at", { withTimezone: true }),
+  /** "Keep open" on the merged-PR prompt; the prompt returns only if a PR is linked after this. */
+  mergePromptDismissedAt: timestamp("merge_prompt_dismissed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

@@ -41,7 +41,7 @@ export function ProjectDetailPage() {
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [showEditProject, setShowEditProject] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", hasClient: true, clientName: "", description: "", status: "active" as Project["status"], rateType: "hourly" as Project["rateType"], rate: "", startDate: "", autoInvoiceEnabled: false, autoInvoiceFrequencyDays: "14" });
-  const [repoLinks, setRepoLinks] = useState<RepoLinks>({ repos: [], repoPaths: {} });
+  const [repoLinks, setRepoLinks] = useState<RepoLinks>({ repos: [], repoPaths: {}, repoHosts: {} });
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [taskModal, setTaskModal] = useState<{ task: Task | null } | null>(null);
   const [showEntryForm, setShowEntryForm] = useState(false);
@@ -53,7 +53,7 @@ export function ProjectDetailPage() {
       setProject(p);
       setNotes(p.notes ?? "");
       setEditForm({ name: p.name, hasClient: p.hasClient, clientName: p.clientName, description: p.description ?? "", status: p.status, rateType: p.rateType, rate: p.hasClient ? p.rate : "", startDate: p.startDate, autoInvoiceEnabled: p.autoInvoiceEnabled, autoInvoiceFrequencyDays: String(p.autoInvoiceFrequencyDays) });
-      setRepoLinks({ repos: p.repos, repoPaths: p.repoPaths ?? {} });
+      setRepoLinks({ repos: p.repos, repoPaths: p.repoPaths ?? {}, repoHosts: p.repoHosts ?? {} });
     }).catch(console.error);
     tasksApi.list({ projectId }).then(setTasks).catch(console.error);
     timeEntriesApi.list({ projectId }).then(setEntries).catch(console.error);
@@ -67,9 +67,10 @@ export function ProjectDetailPage() {
       autoInvoiceFrequencyDays: parseInt(editForm.autoInvoiceFrequencyDays || "14", 10),
       repos: repoLinks.repos,
       repoPaths: repoLinks.repoPaths,
+      repoHosts: repoLinks.repoHosts,
     });
     setProject(updated);
-    setRepoLinks({ repos: updated.repos, repoPaths: updated.repoPaths ?? {} });
+    setRepoLinks({ repos: updated.repos, repoPaths: updated.repoPaths ?? {}, repoHosts: updated.repoHosts ?? {} });
     setShowEditProject(false);
   };
 
@@ -132,7 +133,7 @@ export function ProjectDetailPage() {
             </button>
             <h1 className={styles.title}>{project.name}</h1>
             <p className={styles.client}>{clientLabel(project)}</p>
-            <LinkedRepos repos={project.repos} />
+            <LinkedRepos repos={project.repos} repoHosts={project.repoHosts} />
           </div>
           <div className={styles.meta}>
             <Badge value={project.status} />
@@ -275,7 +276,7 @@ export function ProjectDetailPage() {
           setShowEditProject(false);
           setDeleteError(null);
           // Drop unsaved repo changes.
-          setRepoLinks({ repos: project.repos, repoPaths: project.repoPaths ?? {} });
+          setRepoLinks({ repos: project.repos, repoPaths: project.repoPaths ?? {}, repoHosts: project.repoHosts ?? {} });
         }}>
           <form onSubmit={handleEditProject}>
             <Input

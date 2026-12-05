@@ -3,6 +3,7 @@ import { db } from "../db/client";
 import { tasks } from "../db/schema/index";
 import { eq, and, isNull } from "drizzle-orm";
 import { parseId, rowOrNotFound } from "../utils/route-helpers";
+import { prStatesByTask } from "../lib/pr-queries";
 
 export const tasksRouter = new Hono();
 
@@ -25,7 +26,8 @@ tasksRouter.get("/", async (c) => {
     where: conditions.length > 0 ? and(...conditions) : undefined,
     orderBy: (t, { asc }) => [asc(t.createdAt)],
   });
-  return c.json(rows);
+  const prStates = await prStatesByTask(db);
+  return c.json(rows.map((t) => ({ ...t, prStates: prStates.get(t.id) ?? [] })));
 });
 
 tasksRouter.post("/", async (c) => {
@@ -55,6 +57,17 @@ tasksRouter.patch("/:id", async (c) => {
   const [row] = await db
     .update(tasks)
     .set({ ...body, updatedAt: new Date() })
+    .where(eq(tasks.id, id))
+    .returning();
+  return rowOrNotFound(c, row);
+});
+
+/** "Keep open" on the merged-PR prompt. */
+tasksRouter.post("/:id/keep-open", async (c) => {
+  const id = parseId(c);
+  const [row] = await db
+    .update(tasks)
+    .set({ mergePromptDismissedAt: new Date() })
     .where(eq(tasks.id, id))
     .returning();
   return rowOrNotFound(c, row);

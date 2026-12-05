@@ -1,4 +1,4 @@
-import type { Project } from "@job-tracker/shared";
+import type { GitHost, Project } from "@job-tracker/shared";
 import { api, ApiError } from "./client";
 
 type ProjectRef = Pick<Project, "id" | "name" | "clientName">;
@@ -6,7 +6,7 @@ type ProjectRef = Pick<Project, "id" | "name" | "clientName">;
 export const agentApi = {
   /** Folder path -> owner/name from its origin remote. Throws ApiError with a readable message. */
   resolveFolder: (path: string) =>
-    api.post<{ repo: string; path: string }>("/api/agent/resolve-folder", { path }),
+    api.post<{ repo: string; path: string; host: GitHost | null }>("/api/agent/resolve-folder", { path }),
 
   /** Opens the native folder dialog via the local backend (used outside Electron). Null path = cancelled. */
   pickFolder: () => api.post<{ path: string | null }>("/api/agent/pick-folder", {}),

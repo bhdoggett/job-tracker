@@ -8,6 +8,7 @@ export * from "./invoice-time-entries";
 export * from "./profile";
 export * from "./expenses";
 export * from "./docs";
+export * from "./pull-requests";
 
 import { relations } from "drizzle-orm";
 import { projects } from "./projects";
@@ -19,6 +20,7 @@ import { invoiceLineItems } from "./invoice-line-items";
 import { invoiceTimeEntries } from "./invoice-time-entries";
 import { expenses } from "./expenses";
 import { docs } from "./docs";
+import { pullRequests, taskPullRequests } from "./pull-requests";
 
 export const projectRelations = relations(projects, ({ many }) => ({
   tasks: many(tasks),
@@ -97,4 +99,13 @@ export const invoiceTimeEntryRelations = relations(invoiceTimeEntries, ({ one })
     fields: [invoiceTimeEntries.timeEntryId],
     references: [timeEntries.id],
   }),
+}));
+
+export const pullRequestRelations = relations(pullRequests, ({ many }) => ({
+  taskPullRequests: many(taskPullRequests),
+}));
+
+export const taskPullRequestRelations = relations(taskPullRequests, ({ one }) => ({
+  task: one(tasks, { fields: [taskPullRequests.taskId], references: [tasks.id] }),
+  pullRequest: one(pullRequests, { fields: [taskPullRequests.pullRequestId], references: [pullRequests.id] }),
 }));

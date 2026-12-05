@@ -86,3 +86,15 @@
 .doneToggle:hover {
   color: var(--color-text);
 }
+
+.prOpen,
+.prMerged {
+  font-size: 0.7rem;
+  font-weight: 500;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+
+.prOpen { background: var(--color-info-surface); color: var(--color-info-fg); }
+.prMerged { background: var(--color-success-surface); color: var(--color-success-fg); }
