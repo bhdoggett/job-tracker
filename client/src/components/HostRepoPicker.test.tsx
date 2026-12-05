@@ -8,33 +8,61 @@ vi.mock("../api/integrations", () => ({ integrationsApi: { status: vi.fn(), sync
 const repos = vi.mocked(integrationsApi.repos);
 
 const core = { host: "bitbucket" as const, repo: "theotech/spfio-core", url: "u", private: true };
+const audience = { host: "bitbucket" as const, repo: "theotech/spfio-audience", url: "u", private: true };
 const jobz = { host: "github" as const, repo: "bhdoggett/job-tracker", url: "u", private: false };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  repos.mockImplementation(async (q: string) => [core, jobz].filter((r) => r.repo.includes(q)));
+  repos.mockResolvedValue([jobz, audience, core]);
 });
 
 describe("HostRepoPicker", () => {
-  it("searches the accounts' repos and labels each with its host", async () => {
+  it("lists every repo from the accounts when opened, labelled with its host", async () => {
     render(<HostRepoPicker onPick={vi.fn()} />);
-    await userEvent.type(screen.getByRole("combobox", { name: "Search your repos" }), "spfio");
+    await waitFor(() => expect(repos).toHaveBeenCalledWith(""));
+    await userEvent.click(screen.getByRole("button", { name: "Show your repos" }));
+    expect(await screen.findByRole("option", { name: "theotech/spfio-core · Bitbucket" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "theotech/spfio-audience · Bitbucket" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "bhdoggett/job-tracker · GitHub" })).toBeInTheDocument();
+    expect(repos).toHaveBeenCalledTimes(1);
+  });
+
+  it("filters as you type", async () => {
+    render(<HostRepoPicker onPick={vi.fn()} />);
+    await waitFor(() => expect(repos).toHaveBeenCalled());
+    await userEvent.type(screen.getByRole("combobox", { name: "Search your repos" }), "core");
     expect(await screen.findByRole("option", { name: "theotech/spfio-core · Bitbucket" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /job-tracker/ })).not.toBeInTheDocument();
-    await waitFor(() => expect(repos).toHaveBeenLastCalledWith("spfio"));
+  });
+
+  it("leaves out repos already linked", async () => {
+    render(<HostRepoPicker onPick={vi.fn()} exclude={["theotech/spfio-core"]} />);
+    await waitFor(() => expect(repos).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole("button", { name: "Show your repos" }));
+    expect(await screen.findByRole("option", { name: "theotech/spfio-audience · Bitbucket" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /spfio-core/ })).not.toBeInTheDocument();
   });
 
   it("calls onPick with the picked repo", async () => {
     const onPick = vi.fn();
     render(<HostRepoPicker onPick={onPick} />);
-    await userEvent.type(screen.getByRole("combobox", { name: "Search your repos" }), "job");
+    await waitFor(() => expect(repos).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole("button", { name: "Show your repos" }));
     await userEvent.click(await screen.findByRole("option", { name: "bhdoggett/job-tracker · GitHub" }));
     expect(onPick).toHaveBeenCalledWith(jobz);
   });
 
   it("says when nothing matches", async () => {
     render(<HostRepoPicker onPick={vi.fn()} />);
+    await waitFor(() => expect(repos).toHaveBeenCalled());
     await userEvent.type(screen.getByRole("combobox", { name: "Search your repos" }), "zzz");
     expect(await screen.findByText("No matching repos")).toBeInTheDocument();
+  });
+
+  it("says when the repos couldn't be loaded", async () => {
+    repos.mockRejectedValue(new Error("down"));
+    render(<HostRepoPicker onPick={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Show your repos" }));
+    expect(await screen.findByText("Couldn't load your repos. Check Integrations on Profile.")).toBeInTheDocument();
   });
 });

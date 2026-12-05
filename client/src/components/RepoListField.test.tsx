@@ -24,6 +24,7 @@ function setup(value: RepoLinks = { repos: [], repoPaths: {}, repoHosts: {} }) {
 beforeEach(() => {
   vi.resetAllMocks();
   linkedProjects.mockResolvedValue([]);
+  vi.mocked(integrationsApi.repos).mockResolvedValue([]);
 });
 afterEach(() => {
   delete window.jobz;

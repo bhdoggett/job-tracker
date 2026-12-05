@@ -148,7 +148,7 @@ export function RepoListField({ projectId, value, onChange }: Props) {
 
       <div className={styles.fromAccounts}>
         <span className={styles.subLabel}>From your accounts</span>
-        <HostRepoPicker onPick={(r) => run(async () => void (await add(r.repo, undefined, r.host)))} />
+        <HostRepoPicker exclude={value.repos} onPick={(r) => run(async () => void (await add(r.repo, undefined, r.host)))} />
       </div>
 
       <div className={styles.actions}>
