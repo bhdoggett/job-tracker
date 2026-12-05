@@ -70,6 +70,8 @@ vi.mock("./api/today", () => ({
       week: [],
       invoices: { drafts: [], unpaid: [] },
       lastProjectId: null,
+      unlinkedPrs: [],
+      mergedOpenTasks: [],
     }),
   },
 }));

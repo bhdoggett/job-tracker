@@ -64,4 +64,18 @@ describe("TasksTable", () => {
     expect(screen.queryByText("No tasks yet.")).not.toBeInTheDocument();
     expect(screen.getByText("No open tasks.")).toBeInTheDocument();
   });
+
+  it("shows a PR pill: open while any linked PR is open, merged once all are closed", () => {
+    render(
+      <TasksTable
+        tasks={[
+          { ...task("Has open PR", "todo"), prStates: ["merged", "open"] },
+          { ...task("All merged", "todo"), prStates: ["merged", "declined"] },
+          { ...task("No PR", "todo"), prStates: [] },
+        ]}
+        onRowClick={() => {}}
+      />
+    );
+    expect(openTitles()).toEqual(["All mergedPR merged", "Has open PRPR open", "No PR"]);
+  });
 });
