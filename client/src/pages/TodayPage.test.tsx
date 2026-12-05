@@ -88,7 +88,9 @@ describe("TodayPage", () => {
     expect(screen.getByText("Captioner")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Overdue" })).toBeInTheDocument();
     expect(screen.queryByText("Someday A")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Open, no date \(2\)/ }));
+    const toggle = screen.getByRole("button", { name: /Open, no date \(2\)/ });
+    await userEvent.click(toggle);
+    expect(document.getElementById(toggle.getAttribute("aria-controls") ?? "")).toContainElement(screen.getByText("Someday A"));
     expect(screen.getByText("Someday A")).toBeInTheDocument();
   });
 
@@ -130,6 +132,7 @@ describe("TodayPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Log time" }));
     expect(screen.getByRole("combobox", { name: "Project" })).toHaveValue("3");
     expect(screen.getByRole("combobox", { name: "Task" })).toHaveValue("Security review");
+    expect(screen.getByRole("textbox", { name: "Hours" })).toHaveFocus();
   });
 
   it("business tasks have no Log time button", async () => {

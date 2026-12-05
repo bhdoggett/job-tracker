@@ -43,7 +43,7 @@ describe("TaskModal", () => {
     vi.mocked(tasksApi.update).mockResolvedValue(updated);
     const { onSaved, onClose } = setup();
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
-    await userEvent.selectOptions(screen.getByDisplayValue("To Do"), "done");
+    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
     await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
     expect(tasksApi.update).toHaveBeenCalledWith(4, {
       title: "Old", description: "desc", status: "done", dueDate: "2026-12-10",
@@ -66,7 +66,7 @@ describe("TaskModal", () => {
     vi.mocked(tasksApi.create).mockResolvedValue({ ...task, id: 9 });
     const projects = [{ id: 3, name: "Spfio", clientName: "TheoTech" }] as Project[];
     setup({ task: null, projects });
-    await userEvent.type(screen.getAllByRole("textbox")[0], "New");
+    await userEvent.type(screen.getByLabelText("Title"), "New");
     await userEvent.selectOptions(screen.getByDisplayValue("General — no specific project"), "3");
     await userEvent.click(screen.getByRole("button", { name: "Add Task" }));
     expect(tasksApi.create).toHaveBeenCalledWith(expect.objectContaining({ title: "New", projectId: 3 }));

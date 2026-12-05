@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { TaskWithProject, TodayResponse } from "@job-tracker/shared";
 import { TaskAttribution } from "../TaskAttribution";
 import styles from "./DueTasks.module.css";
@@ -39,6 +39,7 @@ function TaskRow({ task, today, tone, onOpen }: { task: TaskWithProject; today: 
 /** Tasks with due dates (overdue, today, next 6 days), then an expandable list of undated open tasks. */
 export function DueTasks({ due, undated, today, onOpen }: Props) {
   const [showUndated, setShowUndated] = useState(false);
+  const undatedId = useId();
   const groups = [
     { key: "overdue", title: "Overdue", tasks: due.overdue, tone: styles.overdue },
     { key: "today", title: "Today", tasks: due.today, tone: styles.today },
@@ -65,12 +66,13 @@ export function DueTasks({ due, undated, today, onOpen }: Props) {
             type="button"
             className={styles.toggle}
             aria-expanded={showUndated}
+            aria-controls={undatedId}
             onClick={() => setShowUndated((v) => !v)}
           >
             {showUndated ? "▾" : "▸"} Open, no date ({undated.length})
           </button>
           {showUndated && (
-            <ul className={styles.list}>
+            <ul id={undatedId} className={styles.list}>
               {undated.map((t) => (
                 <TaskRow key={t.id} task={t} today={today} onOpen={onOpen} />
               ))}

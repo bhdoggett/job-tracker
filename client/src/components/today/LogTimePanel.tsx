@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Project, Task } from "@job-tracker/shared";
 import { tasksApi } from "../../api/tasks";
 import { timeEntriesApi } from "../../api/time-entries";
@@ -34,6 +34,7 @@ interface Props {
 }
 
 export function LogTimePanel({ projects, defaultProjectId, date, prefill, onLogged }: Props) {
+  const hoursRef = useRef<HTMLInputElement>(null);
   const [projectId, setProjectId] = useState<number | null>(defaultProjectId ?? projects[0]?.id ?? null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [task, setTask] = useState<Task | null>(null);
@@ -55,6 +56,7 @@ export function LogTimePanel({ projects, defaultProjectId, date, prefill, onLogg
     if (!prefill) return;
     setProjectId(prefill.projectId);
     setTask(prefill.task);
+    hoursRef.current?.focus();
     setPickerKey((k) => k + 1);
   }, [prefill]);
 
@@ -140,6 +142,7 @@ export function LogTimePanel({ projects, defaultProjectId, date, prefill, onLogg
       <div className={styles.row}>
         <input
           className={styles.hours}
+          ref={hoursRef}
           aria-label="Hours"
           inputMode="decimal"
           placeholder="Hours"
