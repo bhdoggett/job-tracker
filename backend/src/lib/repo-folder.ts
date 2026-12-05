@@ -2,12 +2,13 @@ import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { promisify } from "node:util";
+import { hostFromRemote, type GitHost } from "@job-tracker/shared";
 import { normalizeRepo } from "./agent-tasks";
 
 const run = promisify(execFile);
 
 export type FolderRepoResult =
-  | { ok: true; repo: string }
+  | { ok: true; repo: string; host: GitHost | null }
   | { ok: false; error: string };
 
 async function git(dir: string, args: string[]): Promise<string | null> {
@@ -34,7 +35,7 @@ export async function resolveFolderRepo(dir: string): Promise<FolderRepoResult> 
   const repo = remote ? normalizeRepo(remote) : null;
   if (!repo) return { ok: false, error: "No origin remote in this folder" };
 
-  return { ok: true, repo };
+  return { ok: true, repo, host: hostFromRemote(remote!) };
 }
 
 export type PickFolderResult = { ok: true; path: string | null } | { ok: false; error: string };

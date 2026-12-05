@@ -13,7 +13,7 @@ const project = (id: number, name: string) => ({ id, name, status: "active" }) a
 const projects = [project(3, "Spfio: Ongoing"), project(5, "Acme")];
 const task = (id: number, title: string, projectId = 3): Task => ({
   id, projectId, title, description: null, status: "todo", dueDate: null,
-  createdBy: null, sourceRef: null, createdAt: "", updatedAt: "",
+  createdBy: null, sourceRef: null, prAutoLinkedAt: null, mergePromptDismissedAt: null, createdAt: "", updatedAt: "",
 });
 
 describe("parseHours", () => {

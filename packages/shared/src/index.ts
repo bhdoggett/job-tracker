@@ -1,3 +1,4 @@
+import type { GitHost } from "./git-hosts";
 // Enums as string unions
 export type ProjectStatus = "active" | "completed" | "archived";
 export type RateType = "hourly" | "fixed";
@@ -21,6 +22,8 @@ export interface Project {
   repos: string[];
   /** Local folder each repo was picked from, keyed by repo. Display only. */
   repoPaths: Record<string, string>;
+  /** Host of each linked repo; repos missing here have an unknown host. */
+  repoHosts: Record<string, GitHost>;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,6 +37,8 @@ export interface Task {
   dueDate: string | null;
   createdBy: string | null;
   sourceRef: string | null;
+  prAutoLinkedAt: string | null;
+  mergePromptDismissedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

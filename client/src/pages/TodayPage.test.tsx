@@ -22,7 +22,7 @@ vi.mock("../api/time-entries", () => ({ timeEntriesApi: { list: vi.fn(), create:
 let nextId = 1;
 const task = (title: string, over: Partial<TaskWithProject> = {}): TaskWithProject => ({
   id: nextId++, projectId: 3, projectName: "Spfio: Ongoing", title, description: null, status: "todo",
-  dueDate: null, createdBy: null, sourceRef: null, createdAt: "", updatedAt: "", ...over,
+  dueDate: null, createdBy: null, sourceRef: null, prAutoLinkedAt: null, mergePromptDismissedAt: null, createdAt: "", updatedAt: "", ...over,
 });
 const invoice = (over: Partial<InvoiceWithProject>): InvoiceWithProject =>
   ({ id: 1, projectId: 3, projectName: "Spfio: Ongoing", invoiceNumber: "INV-2026-016", status: "draft",

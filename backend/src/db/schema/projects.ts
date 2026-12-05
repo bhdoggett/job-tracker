@@ -12,6 +12,7 @@ import {
   jsonb,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { GitHost } from "@job-tracker/shared";
 
 export const projectStatusEnum = pgEnum("project_status", [
   "active",
@@ -39,6 +40,8 @@ export const projects = pgTable("projects", {
     .default(14),
   repos: text("repos").array().notNull().default(sql`'{}'::text[]`),
   repoPaths: jsonb("repo_paths").$type<Record<string, string>>().notNull().default({}),
+  /** Host of each linked repo (github | bitbucket), keyed by repo. Missing = unknown. */
+  repoHosts: jsonb("repo_hosts").$type<Record<string, GitHost>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

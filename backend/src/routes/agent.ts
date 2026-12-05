@@ -239,7 +239,7 @@ agentRouter.post("/resolve-folder", async (c) => {
   if (!path) return c.json({ error: "path is required" }, 400);
   const result = await resolveFolderRepo(path);
   if (!result.ok) return c.json({ error: result.error }, 400);
-  return c.json({ repo: result.repo, path });
+  return c.json({ repo: result.repo, path, host: result.host });
 });
 
 /** Opens the native folder dialog on this machine. Resolves when the user picks or cancels. */

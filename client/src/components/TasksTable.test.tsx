@@ -14,6 +14,8 @@ const task = (title: string, status: Task["status"]): Task => ({
   dueDate: null,
   createdBy: null,
   sourceRef: null,
+  prAutoLinkedAt: null,
+  mergePromptDismissedAt: null,
   createdAt: "",
   updatedAt: "",
 });
