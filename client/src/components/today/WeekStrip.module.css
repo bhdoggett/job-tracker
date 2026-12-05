@@ -43,6 +43,11 @@
   color: var(--color-primary-fg);
 }
 
+.day[data-weekend="true"] {
+  flex: 0.7;
+  background: var(--color-bg);
+}
+
 .day[aria-pressed="true"] {
   outline: 2px solid var(--color-text);
   outline-offset: -1px;

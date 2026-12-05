@@ -11,7 +11,7 @@ interface Props {
 
 const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
 
-/** Mon–Fri hours for one week. Past days (and today) with no time are flagged so gaps stand out. */
+/** Mon–Sun hours for one week. Past weekdays (and today) with no time are flagged so gaps stand out; weekends never are. */
 export function WeekStrip({ days, today, selected, onSelect, onPrevWeek, onNextWeek }: Props) {
   return (
     <div className={styles.strip}>
@@ -22,13 +22,16 @@ export function WeekStrip({ days, today, selected, onSelect, onPrevWeek, onNextW
         const date = new Date(`${d.date}T00:00:00Z`);
         const label = `${WEEKDAY.format(date)} ${date.getUTCDate()}`;
         const hours = String(Number((d.minutes / 60).toFixed(2)));
-        const missing = d.minutes === 0 && d.date <= today;
+        const dow = date.getUTCDay();
+        const weekend = dow === 0 || dow === 6;
+        const missing = !weekend && d.minutes === 0 && d.date <= today;
         return (
           <button
             key={d.date}
             type="button"
             className={styles.day}
             data-missing={missing ? "true" : undefined}
+            data-weekend={weekend ? "true" : undefined}
             aria-pressed={d.date === selected}
             aria-label={`${label}, ${hours} hours`}
             onClick={() => onSelect(d.date)}

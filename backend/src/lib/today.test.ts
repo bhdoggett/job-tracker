@@ -32,7 +32,7 @@ describe("classifyDue", () => {
 });
 
 describe("bucketWeek", () => {
-  it("sums minutes per weekday and skips null startedAt / outside week", () => {
+  it("sums minutes per day Mon-Sun and skips null startedAt / outside week", () => {
     const r = bucketWeek(
       [
         { startedAt: "2026-11-30T00:00:00.000Z", durationMin: 60 },
@@ -40,6 +40,7 @@ describe("bucketWeek", () => {
         { startedAt: new Date("2026-12-02T00:00:00.000Z"), durationMin: 120 },
         { startedAt: null, durationMin: 999 },
         { startedAt: "2026-12-05T00:00:00.000Z", durationMin: 45 },
+        { startedAt: "2026-12-07T00:00:00.000Z", durationMin: 999 },
         { startedAt: "2026-12-01T00:00:00.000Z", durationMin: null },
       ],
       "2026-11-30"
@@ -50,6 +51,8 @@ describe("bucketWeek", () => {
       { date: "2026-12-02", minutes: 120 },
       { date: "2026-12-03", minutes: 0 },
       { date: "2026-12-04", minutes: 0 },
+      { date: "2026-12-05", minutes: 45 },
+      { date: "2026-12-06", minutes: 0 },
     ]);
   });
 });

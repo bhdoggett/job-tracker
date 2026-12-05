@@ -36,12 +36,12 @@ export function classifyDue<T extends { dueDate: string | null }>(
   };
 }
 
-/** Minutes logged per weekday (Mon–Fri) of the week starting `weekStart`. */
+/** Minutes logged per day (Mon–Sun) of the week starting `weekStart`. */
 export function bucketWeek(
   entries: { startedAt: Date | string | null; durationMin: number | null }[],
   weekStart: string
 ): { date: string; minutes: number }[] {
-  const days = Array.from({ length: 5 }, (_, i) => ({ date: addDays(weekStart, i), minutes: 0 }));
+  const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(weekStart, i), minutes: 0 }));
   const index = new Map(days.map((d, i) => [d.date, i]));
   for (const e of entries) {
     if (!e.startedAt) continue;

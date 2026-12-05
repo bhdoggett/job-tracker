@@ -162,17 +162,18 @@ describe("TodayPage", () => {
     );
   });
 
-  it("on a weekend defaults to Friday and logs there", async () => {
-    vi.mocked(todayApi.get).mockResolvedValue(response({ today: "2026-12-05" }));
+  it("on a weekend selects today and logs there", async () => {
+    const fullWeek = [...week, { date: "2026-12-05", minutes: 0 }, { date: "2026-12-06", minutes: 0 }];
+    vi.mocked(todayApi.get).mockResolvedValue(response({ today: "2026-12-05", week: fullWeek }));
     renderPage();
-    expect(await screen.findByRole("button", { name: /^Fri 4/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText(/Logging for Fri, Dec 4/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Sat 5/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Logging for Sat, Dec 5/)).toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: "Hours" }), "2");
     await userEvent.click(screen.getByRole("button", { name: "Log" }));
     await waitFor(() =>
-      expect(timeEntriesApi.create).toHaveBeenCalledWith(expect.objectContaining({ startedAt: "2026-12-04T00:00:00.000Z" }))
+      expect(timeEntriesApi.create).toHaveBeenCalledWith(expect.objectContaining({ startedAt: "2026-12-05T00:00:00.000Z" }))
     );
-    expect(await screen.findByText("Logged 2h on Fri, Dec 4")).toBeInTheDocument();
+    expect(await screen.findByText("Logged 2h on Sat, Dec 5")).toBeInTheDocument();
   });
 
   it("ignores an older week response that arrives after a newer one", async () => {

@@ -55,4 +55,16 @@ describe("WeekStrip", () => {
     expect(h.onPrevWeek).toHaveBeenCalled();
     expect(h.onNextWeek).toHaveBeenCalled();
   });
+
+  it("shows weekend days, never flagged missing", () => {
+    render(
+      <WeekStrip
+        days={[{ date: "2026-11-28", minutes: 0 }, { date: "2026-11-29", minutes: 60 }].map((d) => d)}
+        today="2026-12-04" selected="2026-12-04"
+        onSelect={vi.fn()} onPrevWeek={vi.fn()} onNextWeek={vi.fn()} />
+    );
+    const sat = screen.getByRole("button", { name: "Sat 28, 0 hours" });
+    expect(sat).not.toHaveAttribute("data-missing");
+    expect(sat).toHaveAttribute("data-weekend", "true");
+  });
 });

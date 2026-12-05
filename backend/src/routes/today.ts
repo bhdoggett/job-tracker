@@ -38,7 +38,7 @@ todayRouter.get("/", async (c) => {
     .where(
       and(
         gte(timeEntries.startedAt, new Date(`${weekStart}T00:00:00Z`)),
-        lt(timeEntries.startedAt, new Date(`${addDays(weekStart, 5)}T00:00:00Z`))
+        lt(timeEntries.startedAt, new Date(`${addDays(weekStart, 7)}T00:00:00Z`))
       )
     );
 
