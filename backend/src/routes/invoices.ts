@@ -52,6 +52,8 @@ invoicesRouter.post("/", async (c) => {
     where: eq(projects.id, projectId),
   });
   if (!project) return c.json({ error: "Project not found" }, 404);
+  if (!project.hasClient)
+    return c.json({ error: "Projects with no client can't be invoiced" }, 400);
 
   const result = await generateInvoiceForPeriod(
     projectId,
@@ -73,7 +75,11 @@ invoicesRouter.post("/auto-draft", async (c) => {
   const today = new Date().toISOString().slice(0, 10);
 
   const activeProjects = await db.query.projects.findMany({
-    where: and(eq(projects.status, "active"), eq(projects.autoInvoiceEnabled, true)),
+    where: and(
+      eq(projects.status, "active"),
+      eq(projects.autoInvoiceEnabled, true),
+      eq(projects.hasClient, true)
+    ),
   });
 
   const profileRow = await db.query.profile.findFirst();

@@ -8,6 +8,7 @@ import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
 import { Input, Select } from "../components/ui/Input";
 import styles from "./InvoicesPage.module.css";
+import { projectLabel } from "../lib/projectLabel";
 
 export function InvoicesPage({ embedded }: { embedded?: boolean } = {}) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -222,9 +223,9 @@ export function InvoicesPage({ embedded }: { embedded?: boolean } = {}) {
               required
             >
               <option value="">Select a project…</option>
-              {projects.map((p) => (
+              {projects.filter((p) => p.hasClient).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} — {p.clientName}
+                  {projectLabel(p)}
                 </option>
               ))}
             </Select>

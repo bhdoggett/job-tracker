@@ -13,6 +13,8 @@ export interface Project {
   status: ProjectStatus;
   rateType: RateType;
   rate: string; // numeric returned as string from postgres
+  /** False for a project with no client: no rate, never invoiced. clientName is "", rate is "0". */
+  hasClient: boolean;
   startDate: string;
   autoInvoiceEnabled: boolean;
   autoInvoiceFrequencyDays: number;

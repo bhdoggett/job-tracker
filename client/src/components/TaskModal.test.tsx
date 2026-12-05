@@ -64,7 +64,7 @@ describe("TaskModal", () => {
 
   it("adds a task to the picked project", async () => {
     vi.mocked(tasksApi.create).mockResolvedValue({ ...task, id: 9 });
-    const projects = [{ id: 3, name: "Spfio", clientName: "TheoTech" }] as Project[];
+    const projects = [{ id: 3, name: "Spfio", clientName: "TheoTech", hasClient: true }] as Project[];
     setup({ task: null, projects });
     await userEvent.type(screen.getByLabelText("Title"), "New");
     await userEvent.selectOptions(screen.getByDisplayValue("General — no specific project"), "3");

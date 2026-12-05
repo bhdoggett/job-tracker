@@ -8,6 +8,7 @@ import { Badge } from "./ui/Badge";
 import { Input, Select, Textarea } from "./ui/Input";
 import { TaskAttribution } from "./TaskAttribution";
 import styles from "./TaskModal.module.css";
+import { projectLabel } from "../lib/projectLabel";
 
 interface Props {
   /** The task to show, or null to add a new one. */
@@ -106,7 +107,7 @@ export function TaskModal({ task, projectId = null, projects, onClose, onSaved, 
             >
               <option value="">General — no specific project</option>
               {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} — {p.clientName}</option>
+                <option key={p.id} value={p.id}>{projectLabel(p)}</option>
               ))}
             </Select>
           )}

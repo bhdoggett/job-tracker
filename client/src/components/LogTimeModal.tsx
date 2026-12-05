@@ -7,6 +7,7 @@ import { Modal } from "./ui/Modal";
 import { Input, Select, Textarea } from "./ui/Input";
 import { Button } from "./ui/Button";
 import styles from "./LogTimeModal.module.css";
+import { projectLabel } from "../lib/projectLabel";
 
 interface Props {
   /** Pre-set when logging from a project page — hides the project selector. */
@@ -240,7 +241,7 @@ export function LogTimeModal({ projectId, existingEntry, existingEntryInvoice, a
             <option value="">Select a project…</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} — {p.clientName}
+                {projectLabel(p)}
               </option>
             ))}
           </Select>

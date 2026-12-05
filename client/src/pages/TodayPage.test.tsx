@@ -9,11 +9,14 @@ import { invoicesApi } from "../api/invoices";
 import { projectsApi } from "../api/projects";
 import { tasksApi } from "../api/tasks";
 import { timeEntriesApi } from "../api/time-entries";
+import { localToday } from "../lib/localDate";
+import { act } from "@testing-library/react";
 
 vi.mock("../api/today", () => ({ todayApi: { get: vi.fn() } }));
 vi.mock("../api/invoices", () => ({ invoicesApi: { autoDraft: vi.fn() } }));
 vi.mock("../api/projects", () => ({ projectsApi: { list: vi.fn() } }));
 vi.mock("../api/tasks", () => ({ tasksApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() } }));
+vi.mock("../lib/localDate", () => ({ localToday: vi.fn(() => "2026-12-04") }));
 vi.mock("../api/time-entries", () => ({ timeEntriesApi: { list: vi.fn(), create: vi.fn() } }));
 
 let nextId = 1;
@@ -59,6 +62,7 @@ beforeEach(() => {
   vi.mocked(tasksApi.list).mockResolvedValue([]);
   vi.mocked(timeEntriesApi.list).mockResolvedValue([]);
   vi.mocked(timeEntriesApi.create).mockResolvedValue({} as never);
+  vi.mocked(localToday).mockReturnValue("2026-12-04");
 });
 
 describe("TodayPage", () => {
@@ -208,5 +212,49 @@ describe("TodayPage", () => {
     expect(tasksApi.update).toHaveBeenCalledWith(t.id, expect.objectContaining({ status: "done" }));
     await waitFor(() => expect(todayApi.get).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("moves to the new day when the page regains focus after midnight", async () => {
+    const nextWeek = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]
+      .map((date) => ({ date, minutes: 0 }));
+    vi.mocked(todayApi.get)
+      .mockResolvedValueOnce(response({ today: "2026-12-06", week: [...week, { date: "2026-12-05", minutes: 0 }, { date: "2026-12-06", minutes: 0 }] }))
+      .mockResolvedValueOnce(response({ today: "2026-12-07", weekStart: "2026-12-07", week: nextWeek }));
+    vi.mocked(localToday).mockReturnValue("2026-12-06");
+    renderPage();
+    expect(await screen.findByText("Sunday, December 6")).toBeInTheDocument();
+    vi.mocked(localToday).mockReturnValue("2026-12-07");
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(await screen.findByText("Monday, December 7")).toBeInTheDocument();
+    expect(todayApi.get).toHaveBeenLastCalledWith(undefined);
+    expect(invoicesApi.autoDraft).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: /^Mon 7/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps a past week in view but updates today after midnight", async () => {
+    vi.mocked(todayApi.get).mockImplementation(async (weekStart?: string) => response(weekStart ? { weekStart } : {}));
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Previous week" }));
+    await waitFor(() => expect(todayApi.get).toHaveBeenLastCalledWith("2026-11-23"));
+    const calls = vi.mocked(todayApi.get).mock.calls.length;
+    vi.mocked(localToday).mockReturnValue("2026-12-05");
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => expect(todayApi.get).toHaveBeenCalledTimes(calls + 1));
+    expect(todayApi.get).toHaveBeenLastCalledWith("2026-11-23");
+  });
+
+  it("does not reload on focus when the day has not changed", async () => {
+    vi.mocked(todayApi.get).mockResolvedValue(response());
+    renderPage();
+    await screen.findByText("Nothing due this week.");
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(todayApi.get).toHaveBeenCalledTimes(1);
   });
 });
