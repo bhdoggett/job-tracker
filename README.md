@@ -117,6 +117,8 @@ Responses: `201 { task, project }`, `400 { error, fields }` (including both or n
 
 `GET /api/agent/projects?repo=<repo>` returns the job a repo resolves to. `GET /api/agent/projects` with no query lists active projects.
 
+`GET /api/agent/tasks?repo=<repo>` or `?project=<name>` lists a job's tasks. `POST /api/agent/time-entries` logs hours the user reports against a repo's job (see the skill for the body).
+
 The server listens on `PORT` from `.env` (default `3001`; the Electron app and Vite proxy expect `3300`). For Claude Code, a `jobz-followup` skill in `~/.claude/skills/` teaches agents when and how to call this.
 
 ## Database commands

@@ -115,10 +115,25 @@ agentRouter.post("/tasks", async (c) => {
 
 agentRouter.get("/tasks", async (c) => {
   const raw = c.req.query("repo");
+  const projectName = c.req.query("project")?.trim();
+  if (raw !== undefined && projectName) {
+    return c.json({ error: "Send either repo or project, not both" }, 400);
+  }
+  // By project name: for agents without a repo (e.g. meeting notes) checking for duplicates.
+  if (projectName) {
+    const byName = await resolveProjectByName(c, projectName);
+    if ("response" in byName) return byName.response;
+    const rows = await db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.projectId, byName.project.id))
+      .orderBy(asc(tasks.id));
+    return c.json({ project: byName.project, tasks: rows });
+  }
   const repo = raw ? normalizeRepo(raw) : null;
   if (!repo) {
     return c.json(
-      { error: 'repo query param must be "owner/name" or a git remote URL' },
+      { error: 'repo or project query param is required (repo as "owner/name" or a git remote URL)' },
       400
     );
   }
