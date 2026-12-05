@@ -24,4 +24,11 @@ describe("LinkedRepos", () => {
     render(<LinkedRepos repos={["a/one"]} />);
     expect(screen.getByRole("button", { name: /1 repo linked/ })).toBeInTheDocument();
   });
+
+  it("labels each repo with its host, or host unknown", async () => {
+    render(<LinkedRepos repos={["a/one", "a/two"]} repoHosts={{ "a/one": "bitbucket" }} />);
+    await userEvent.click(screen.getByRole("button", { name: /2 repos linked/ }));
+    expect(screen.getByText("Bitbucket")).toBeInTheDocument();
+    expect(screen.getByText("host unknown")).toBeInTheDocument();
+  });
 });

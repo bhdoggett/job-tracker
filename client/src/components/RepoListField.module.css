@@ -100,3 +100,32 @@
   font-size: 0.75rem;
   color: var(--color-danger);
 }
+
+.host,
+.hostUnknown {
+  font-size: 0.75rem;
+  padding: 0 0.375rem;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+
+.host {
+  background: var(--color-neutral-surface);
+  color: var(--color-neutral-fg);
+}
+
+.hostUnknown {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-fg);
+}
+
+.fromAccounts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.subLabel {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}

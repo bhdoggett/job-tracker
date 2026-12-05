@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { normalizeRepo } from "@job-tracker/shared";
+import { hostFromRemote, normalizeRepo, type GitHost } from "@job-tracker/shared";
 import { agentApi } from "../api/agent";
+import { HOST_LABELS } from "../lib/hostLabel";
 import { Button } from "./ui/Button";
+import { HostRepoPicker } from "./HostRepoPicker";
 import styles from "./RepoListField.module.css";
 
 export interface RepoLinks {
   repos: string[];
   repoPaths: Record<string, string>;
+  /** Which host each repo lives on; PR sync skips repos with none. */
+  repoHosts: Record<string, GitHost>;
 }
 
 interface Props {
@@ -18,7 +22,8 @@ interface Props {
 
 /**
  * Repos linked to a project, so agents working in them can add tasks here.
- * Add by picking a local folder (its origin remote is read) or pasting a GitHub URL.
+ * Add from the connected GitHub/Bitbucket accounts, by picking a local folder (its origin
+ * remote is read) or by pasting a URL.
  * The folder dialog comes from Electron when available, otherwise from the local backend.
  */
 export function RepoListField({ projectId, value, onChange }: Props) {
@@ -27,7 +32,7 @@ export function RepoListField({ projectId, value, onChange }: Props) {
   const [urlOpen, setUrlOpen] = useState(false);
   const [url, setUrl] = useState("");
 
-  const add = async (repo: string, path?: string): Promise<boolean> => {
+  const add = async (repo: string, path?: string, host?: GitHost | null): Promise<boolean> => {
     if (value.repos.includes(repo)) {
       setError(`${repo} is already in the list`);
       return false;
@@ -40,6 +45,7 @@ export function RepoListField({ projectId, value, onChange }: Props) {
     onChange({
       repos: [...value.repos, repo],
       repoPaths: path ? { ...value.repoPaths, [repo]: path } : value.repoPaths,
+      repoHosts: host ? { ...value.repoHosts, [repo]: host } : value.repoHosts,
     });
     return true;
   };
@@ -63,17 +69,17 @@ export function RepoListField({ projectId, value, onChange }: Props) {
         : (await agentApi.pickFolder()).path;
       if (!path) return;
       const resolved = await agentApi.resolveFolder(path);
-      await add(resolved.repo, resolved.path);
+      await add(resolved.repo, resolved.path, resolved.host);
     });
 
   const handleAddUrl = () =>
     run(async () => {
       const repo = normalizeRepo(url);
       if (!repo) {
-        setError('Enter "owner/name" or a GitHub URL');
+        setError('Enter "owner/name" or a GitHub or Bitbucket URL');
         return;
       }
-      if (await add(repo)) {
+      if (await add(repo, undefined, hostFromRemote(url))) {
         setUrl("");
         setUrlOpen(false);
       }
@@ -81,7 +87,8 @@ export function RepoListField({ projectId, value, onChange }: Props) {
 
   const remove = (repo: string) => {
     const { [repo]: _removed, ...repoPaths } = value.repoPaths;
-    onChange({ repos: value.repos.filter((r) => r !== repo), repoPaths });
+    const { [repo]: _host, ...repoHosts } = value.repoHosts;
+    onChange({ repos: value.repos.filter((r) => r !== repo), repoPaths, repoHosts });
   };
 
   return (
@@ -94,6 +101,13 @@ export function RepoListField({ projectId, value, onChange }: Props) {
           {value.repos.map((repo) => (
             <li key={repo} className={styles.item}>
               <span className={styles.repo}>{repo}</span>
+              {value.repoHosts[repo] ? (
+                <span className={styles.host}>{HOST_LABELS[value.repoHosts[repo]]}</span>
+              ) : (
+                <span className={styles.hostUnknown} title="PRs aren't synced for this repo. Re-add it from your accounts or by URL.">
+                  host unknown
+                </span>
+              )}
               {value.repoPaths[repo] && <span className={styles.path}>{value.repoPaths[repo]}</span>}
               <button
                 type="button"
@@ -112,8 +126,8 @@ export function RepoListField({ projectId, value, onChange }: Props) {
         <div className={styles.urlRow}>
           <input
             className={styles.urlInput}
-            aria-label="GitHub URL"
-            placeholder="https://github.com/owner/name or owner/name"
+            aria-label="Repo URL"
+            placeholder="https://github.com/owner/name, a Bitbucket URL, or owner/name"
             value={url}
             autoFocus
             onChange={(e) => setUrl(e.target.value)}
@@ -132,13 +146,18 @@ export function RepoListField({ projectId, value, onChange }: Props) {
         </div>
       )}
 
+      <div className={styles.fromAccounts}>
+        <span className={styles.subLabel}>From your accounts</span>
+        <HostRepoPicker onPick={(r) => run(async () => void (await add(r.repo, undefined, r.host)))} />
+      </div>
+
       <div className={styles.actions}>
         <Button type="button" size="sm" variant="secondary" onClick={handlePickFolder} disabled={busy}>
           Add folder…
         </Button>
         {!urlOpen && (
           <Button type="button" size="sm" variant="secondary" onClick={() => { setError(null); setUrlOpen(true); }}>
-            Add GitHub URL
+            Add by URL
           </Button>
         )}
       </div>
