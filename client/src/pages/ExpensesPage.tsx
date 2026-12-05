@@ -12,6 +12,7 @@ import {
   hasOrsKey,
 } from "../lib/mileage";
 import styles from "./ExpensesPage.module.css";
+import { projectLabel } from "../lib/projectLabel";
 
 const SUGGESTED_CATEGORIES = [
   "General Business Operations",
@@ -302,7 +303,7 @@ export function ExpensesPage({ embedded }: { embedded?: boolean } = {}) {
             <Select label="Project (optional)" value={form.projectId} onChange={set("projectId")}>
               <option value="">No project — general business</option>
               {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} — {p.clientName}</option>
+                <option key={p.id} value={p.id}>{projectLabel(p)}</option>
               ))}
             </Select>
             <Input label="Date" type="date" value={form.date} onChange={set("date")} required />

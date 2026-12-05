@@ -39,6 +39,7 @@ vi.mock("./api/projects", () => ({
       id: 7,
       name: "Acme Rebuild",
       clientName: "Acme",
+      hasClient: true,
       rate: "100.00",
       status: "active",
       rateType: "hourly",

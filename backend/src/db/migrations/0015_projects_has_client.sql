@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "has_client" boolean DEFAULT true NOT NULL;

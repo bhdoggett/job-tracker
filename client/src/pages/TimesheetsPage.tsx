@@ -7,6 +7,7 @@ import { profileApi } from "../api/profile";
 import { Button } from "../components/ui/Button";
 import { Select, Input } from "../components/ui/Input";
 import styles from "./TimesheetsPage.module.css";
+import { projectLabel } from "../lib/projectLabel";
 
 export function TimesheetsPage({ embedded }: { embedded?: boolean } = {}) {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -77,7 +78,7 @@ export function TimesheetsPage({ embedded }: { embedded?: boolean } = {}) {
         )}
         {selectedProject && (
           <div className={styles.printTo}>
-            <span>Client: {selectedProject.clientName}</span>
+            {selectedProject.hasClient && <span>Client: {selectedProject.clientName}</span>}
             <span>Project: {selectedProject.name}</span>
           </div>
         )}
@@ -97,7 +98,7 @@ export function TimesheetsPage({ embedded }: { embedded?: boolean } = {}) {
               <option value="">Select a project…</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} — {p.clientName}
+                  {projectLabel(p)}
                 </option>
               ))}
             </Select>
@@ -116,7 +117,7 @@ export function TimesheetsPage({ embedded }: { embedded?: boolean } = {}) {
             <option value="">Select a project…</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} — {p.clientName}
+                {projectLabel(p)}
               </option>
             ))}
           </Select>

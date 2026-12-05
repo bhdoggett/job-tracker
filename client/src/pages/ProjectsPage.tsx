@@ -5,7 +5,9 @@ import { invoicesApi } from "../api/invoices";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
-import { Input, Select, Textarea } from "../components/ui/Input";
+import { Input, Textarea } from "../components/ui/Input";
+import { BillingFields, type BillingValues } from "../components/BillingFields";
+import { clientLabel, rateLabel } from "../lib/projectLabel";
 import { useNavigate } from "react-router-dom";
 import styles from "./ProjectsPage.module.css";
 
@@ -13,23 +15,30 @@ function todayDateString() {
   return new Date().toISOString().slice(0, 10);
 }
 
+const emptyBilling = (): BillingValues => ({
+  hasClient: true,
+  clientName: "",
+  rateType: "hourly",
+  rate: "",
+  autoInvoiceEnabled: false,
+  autoInvoiceFrequencyDays: "14",
+});
+
+const emptyForm = () => ({
+  name: "",
+  description: "",
+  status: "active" as const,
+  startDate: todayDateString(),
+  ...emptyBilling(),
+});
+
 export function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [sortCol, setSortCol] = useState<"name" | "clientName" | "status" | "rateType" | "rate">("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-  const [form, setForm] = useState({
-    name: "",
-    clientName: "",
-    description: "",
-    rateType: "hourly" as const,
-    rate: "",
-    status: "active" as const,
-    startDate: todayDateString(),
-    autoInvoiceEnabled: false,
-    autoInvoiceFrequencyDays: "14",
-  });
+  const [form, setForm] = useState(emptyForm);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -46,14 +55,15 @@ export function ProjectsPage() {
   const arrow = (col: typeof sortCol) =>
     sortCol === col ? (sortDir === "asc" ? " ↑" : " ↓") : "";
 
+  // Projects with no client sort after client projects on the billing columns.
   const sorted = [...projects].sort((a, b) => {
     let av: string | number = "";
     let bv: string | number = "";
     if (sortCol === "name") { av = a.name; bv = b.name; }
-    else if (sortCol === "clientName") { av = a.clientName; bv = b.clientName; }
+    else if (sortCol === "clientName") { av = a.hasClient ? a.clientName : "￿"; bv = b.hasClient ? b.clientName : "￿"; }
     else if (sortCol === "status") { av = a.status; bv = b.status; }
-    else if (sortCol === "rateType") { av = a.rateType; bv = b.rateType; }
-    else if (sortCol === "rate") { av = parseFloat(a.rate); bv = parseFloat(b.rate); }
+    else if (sortCol === "rateType") { av = a.hasClient ? a.rateType : "￿"; bv = b.hasClient ? b.rateType : "￿"; }
+    else if (sortCol === "rate") { av = a.hasClient ? parseFloat(a.rate) : -1; bv = b.hasClient ? parseFloat(b.rate) : -1; }
     if (av < bv) return sortDir === "asc" ? -1 : 1;
     if (av > bv) return sortDir === "asc" ? 1 : -1;
     return 0;
@@ -72,17 +82,7 @@ export function ProjectsPage() {
     });
     setProjects((prev) => [p, ...prev]);
     setShowCreate(false);
-    setForm({
-      name: "",
-      clientName: "",
-      description: "",
-      rateType: "hourly",
-      rate: "",
-      status: "active",
-      startDate: todayDateString(),
-      autoInvoiceEnabled: false,
-      autoInvoiceFrequencyDays: "14",
-    });
+    setForm(emptyForm());
   };
 
   return (
@@ -126,10 +126,12 @@ export function ProjectsPage() {
                     </button>
                   )}
                 </td>
-                <td>{p.clientName}</td>
+                <td className={p.hasClient ? undefined : styles.muted}>{clientLabel(p)}</td>
                 <td><Badge value={p.status} /></td>
-                <td>{p.rateType === "hourly" ? "Hourly" : "Fixed"}</td>
-                <td>${parseFloat(p.rate).toFixed(2)}{p.rateType === "hourly" ? "/hr" : ""}</td>
+                <td className={p.hasClient ? undefined : styles.muted}>
+                  {p.hasClient ? (p.rateType === "hourly" ? "Hourly" : "Fixed") : "—"}
+                </td>
+                <td className={p.hasClient ? undefined : styles.muted}>{rateLabel(p)}</td>
               </tr>
             );
           })}
@@ -152,34 +154,10 @@ export function ProjectsPage() {
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               required
             />
-            <Input
-              label="Client Name"
-              value={form.clientName}
-              onChange={(e) => setForm((f) => ({ ...f, clientName: e.target.value }))}
-              required
-            />
             <Textarea
               label="Description"
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            />
-            <Select
-              label="Rate Type"
-              value={form.rateType}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, rateType: e.target.value as "hourly" | "fixed" }))
-              }
-            >
-              <option value="hourly">Hourly</option>
-              <option value="fixed">Fixed</option>
-            </Select>
-            <Input
-              label="Rate ($)"
-              type="number"
-              step="0.01"
-              value={form.rate}
-              onChange={(e) => setForm((f) => ({ ...f, rate: e.target.value }))}
-              required
             />
             <Input
               label="Start Date"
@@ -188,24 +166,7 @@ export function ProjectsPage() {
               onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
               required
             />
-            <label className={styles.checkboxField}>
-              <input
-                type="checkbox"
-                checked={form.autoInvoiceEnabled}
-                onChange={(e) => setForm((f) => ({ ...f, autoInvoiceEnabled: e.target.checked }))}
-              />
-              Auto-draft invoices
-            </label>
-            {form.autoInvoiceEnabled && (
-              <Input
-                label="Invoice every N days"
-                type="number"
-                min="1"
-                value={form.autoInvoiceFrequencyDays}
-                onChange={(e) => setForm((f) => ({ ...f, autoInvoiceFrequencyDays: e.target.value }))}
-                required
-              />
-            )}
+            <BillingFields value={form} onChange={(billing) => setForm((f) => ({ ...f, ...billing }))} />
             <Button type="submit">Create Project</Button>
           </form>
         </Modal>

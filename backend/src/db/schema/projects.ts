@@ -29,6 +29,9 @@ export const projects = pgTable("projects", {
   status: projectStatusEnum("status").notNull().default("active"),
   rateType: rateTypeEnum("rate_type").notNull().default("hourly"),
   rate: numeric("rate", { precision: 10, scale: 2 }).notNull(),
+  // A project with no client has no rate and stays out of billing.
+  // Its clientName is "" and rate is "0".
+  hasClient: boolean("has_client").notNull().default(true),
   startDate: date("start_date").notNull().default(sql`CURRENT_DATE`),
   autoInvoiceEnabled: boolean("auto_invoice_enabled").notNull().default(false),
   autoInvoiceFrequencyDays: integer("auto_invoice_frequency_days")

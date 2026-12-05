@@ -18,6 +18,8 @@ import { LogTimeModal } from "../components/LogTimeModal";
 import { RichTextEditor } from "../components/RichTextEditor";
 import { DocsList } from "../components/DocsList";
 import { ProjectInvoicesTab } from "../components/ProjectInvoicesTab";
+import { BillingFields } from "../components/BillingFields";
+import { clientLabel, rateLabel } from "../lib/projectLabel";
 import { splitByBilling } from "../lib/billing";
 import styles from "./ProjectDetailPage.module.css";
 
@@ -38,7 +40,7 @@ export function ProjectDetailPage() {
   const [notesOpen, setNotesOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [showEditProject, setShowEditProject] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", clientName: "", description: "", status: "active" as Project["status"], rateType: "hourly" as Project["rateType"], rate: "", startDate: "", autoInvoiceEnabled: false, autoInvoiceFrequencyDays: "14" });
+  const [editForm, setEditForm] = useState({ name: "", hasClient: true, clientName: "", description: "", status: "active" as Project["status"], rateType: "hourly" as Project["rateType"], rate: "", startDate: "", autoInvoiceEnabled: false, autoInvoiceFrequencyDays: "14" });
   const [repoLinks, setRepoLinks] = useState<RepoLinks>({ repos: [], repoPaths: {} });
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [taskModal, setTaskModal] = useState<{ task: Task | null } | null>(null);
@@ -50,7 +52,7 @@ export function ProjectDetailPage() {
     projectsApi.get(projectId).then((p) => {
       setProject(p);
       setNotes(p.notes ?? "");
-      setEditForm({ name: p.name, clientName: p.clientName, description: p.description ?? "", status: p.status, rateType: p.rateType, rate: p.rate, startDate: p.startDate, autoInvoiceEnabled: p.autoInvoiceEnabled, autoInvoiceFrequencyDays: String(p.autoInvoiceFrequencyDays) });
+      setEditForm({ name: p.name, hasClient: p.hasClient, clientName: p.clientName, description: p.description ?? "", status: p.status, rateType: p.rateType, rate: p.hasClient ? p.rate : "", startDate: p.startDate, autoInvoiceEnabled: p.autoInvoiceEnabled, autoInvoiceFrequencyDays: String(p.autoInvoiceFrequencyDays) });
       setRepoLinks({ repos: p.repos, repoPaths: p.repoPaths ?? {} });
     }).catch(console.error);
     tasksApi.list({ projectId }).then(setTasks).catch(console.error);
@@ -118,6 +120,8 @@ export function ProjectDetailPage() {
 
   if (!project) return <p>Loading...</p>;
 
+  const showInvoices = project.hasClient || invoices.length > 0;
+
   return (
     <div className={styles.pageLayout}>
       <div className={styles.mainContent}>
@@ -127,15 +131,12 @@ export function ProjectDetailPage() {
               ← Projects
             </button>
             <h1 className={styles.title}>{project.name}</h1>
-            <p className={styles.client}>{project.clientName}</p>
+            <p className={styles.client}>{clientLabel(project)}</p>
             <LinkedRepos repos={project.repos} />
           </div>
           <div className={styles.meta}>
             <Badge value={project.status} />
-            <span className={styles.rate}>
-              ${parseFloat(project.rate).toFixed(2)}
-              {project.rateType === "hourly" ? "/hr" : " fixed"}
-            </span>
+            {project.hasClient && <span className={styles.rate}>{rateLabel(project)}</span>}
             <button
               className={styles.notesToggle}
               onClick={() => setShowEditProject(true)}
@@ -173,13 +174,15 @@ export function ProjectDetailPage() {
           >
             Docs
           </button>
-          <button
-            className={`${styles.tab}${tab === "invoices" ? ` ${styles.tabActive}` : ""}`}
-            aria-current={tab === "invoices" ? "page" : undefined}
-            onClick={() => setTab("invoices")}
-          >
-            Invoices
-          </button>
+          {showInvoices && (
+            <button
+              className={`${styles.tab}${tab === "invoices" ? ` ${styles.tabActive}` : ""}`}
+              aria-current={tab === "invoices" ? "page" : undefined}
+              onClick={() => setTab("invoices")}
+            >
+              Invoices
+            </button>
+          )}
         </div>
 
         {tab === "tasks" && (
@@ -239,7 +242,7 @@ export function ProjectDetailPage() {
         )}
 
         {tab === "docs" && <DocsList projectId={projectId} />}
-        {tab === "invoices" && <ProjectInvoicesTab projectId={projectId} projectName={project.name} />}
+        {tab === "invoices" && showInvoices && <ProjectInvoicesTab projectId={projectId} projectName={project.name} />}
       </div>
 
       <div className={`${styles.notesPanel}${notesOpen ? ` ${styles.notesPanelOpen}` : ""}`}>
@@ -281,12 +284,6 @@ export function ProjectDetailPage() {
               onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
               required
             />
-            <Input
-              label="Client Name"
-              value={editForm.clientName}
-              onChange={(e) => setEditForm((f) => ({ ...f, clientName: e.target.value }))}
-              required
-            />
             <Textarea
               label="Description"
               value={editForm.description}
@@ -302,22 +299,6 @@ export function ProjectDetailPage() {
               <option value="completed">Completed</option>
               <option value="archived">Archived</option>
             </Select>
-            <Select
-              label="Rate Type"
-              value={editForm.rateType}
-              onChange={(e) => setEditForm((f) => ({ ...f, rateType: e.target.value as Project["rateType"] }))}
-            >
-              <option value="hourly">Hourly</option>
-              <option value="fixed">Fixed</option>
-            </Select>
-            <Input
-              label="Rate ($)"
-              type="number"
-              step="0.01"
-              value={editForm.rate}
-              onChange={(e) => setEditForm((f) => ({ ...f, rate: e.target.value }))}
-              required
-            />
             <Input
               label="Start Date"
               type="date"
@@ -325,24 +306,7 @@ export function ProjectDetailPage() {
               onChange={(e) => setEditForm((f) => ({ ...f, startDate: e.target.value }))}
               required
             />
-            <label className={styles.checkboxField}>
-              <input
-                type="checkbox"
-                checked={editForm.autoInvoiceEnabled}
-                onChange={(e) => setEditForm((f) => ({ ...f, autoInvoiceEnabled: e.target.checked }))}
-              />
-              Auto-draft invoices
-            </label>
-            {editForm.autoInvoiceEnabled && (
-              <Input
-                label="Invoice every N days"
-                type="number"
-                min="1"
-                value={editForm.autoInvoiceFrequencyDays}
-                onChange={(e) => setEditForm((f) => ({ ...f, autoInvoiceFrequencyDays: e.target.value }))}
-                required
-              />
-            )}
+            <BillingFields value={editForm} onChange={(billing) => setEditForm((f) => ({ ...f, ...billing }))} />
             {deleteError && (
               <p style={{ color: "var(--color-danger, #e53e3e)", fontSize: "0.8rem", margin: "0.5rem 0" }}>{deleteError}</p>
             )}

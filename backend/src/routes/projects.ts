@@ -6,6 +6,7 @@ import { tasks } from "../db/schema/index";
 import { eq } from "drizzle-orm";
 import { parseId, rowOrNotFound } from "../utils/route-helpers";
 import { normalizeRepos, cleanRepoPaths } from "../lib/agent-tasks";
+import { applyNoClientDefaults } from "../lib/client-project";
 
 export const projectsRouter = new Hono();
 
@@ -23,12 +24,13 @@ projectsRouter.get("/", async (c) => {
 });
 
 projectsRouter.post("/", async (c) => {
-  const body = await c.req.json();
+  const body = applyNoClientDefaults(await c.req.json());
   const [row] = await db
     .insert(projects)
     .values({
       name: body.name,
       clientName: body.clientName,
+      hasClient: body.hasClient !== false,
       description: body.description ?? null,
       status: body.status ?? "active",
       rateType: body.rateType ?? "hourly",
@@ -54,7 +56,7 @@ projectsRouter.get("/:id", async (c) => {
 
 projectsRouter.patch("/:id", async (c) => {
   const id = parseId(c);
-  const body = await c.req.json();
+  const body = applyNoClientDefaults(await c.req.json());
   if ("repos" in body) {
     body.repos = Array.isArray(body.repos) ? normalizeRepos(body.repos) : [];
     body.repoPaths = cleanRepoPaths(body.repos, body.repoPaths);
@@ -116,8 +118,9 @@ projectsRouter.get("/:id/summary", async (c) => {
   );
   const totalHours = totalMinutes / 60;
   const rate = parseFloat(project.rate);
-  const amountOwed =
-    project.rateType === "hourly"
+  const amountOwed = !project.hasClient
+    ? "0.00"
+    : project.rateType === "hourly"
       ? (totalHours * rate).toFixed(2)
       : project.rate;
 
