@@ -72,9 +72,12 @@ export function createBitbucketClient({ token, workspaces, fetchImpl = fetch as 
     const res = await fetchImpl(url.startsWith("http") ? url : `${API}${url}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     });
-    if (res.status === 401 || res.status === 403) {
+    // 401 is a bad key. 403 on the account means missing scopes; on a repo it only means
+    // this key can't read that repo, which must not take the whole host offline.
+    if (res.status === 401 || (res.status === 403 && url === "/user")) {
       throw new HostAuthError(`Bitbucket rejected the API key (HTTP ${res.status}); check BITBUCKET_API_KEY and its scopes`);
     }
+    if (res.status === 403) throw new Error(`Bitbucket denied access to this repo (HTTP 403)`);
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`Bitbucket request failed (HTTP ${res.status})`);
     return res.json();

@@ -162,6 +162,18 @@ describe("createBitbucketClient", () => {
     expect(calls.filter((x) => x.url.includes("/repositories/theotech?"))).toHaveLength(1);
   });
 
+  it("treats a 403 on one repo as that repo's error, not a bad key", async () => {
+    const { fetchImpl } = fakeFetch({
+      "/2.0/user": { uuid: ME, display_name: "Ben" },
+      "/repositories/other/locked/pullrequests": 403,
+    });
+    const client = createBitbucketClient({ token: TOKEN, workspaces: [], fetchImpl });
+    const err = await client.listPullRequests("other/locked", new Date("2026-11-01T00:00:00Z")).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.name).not.toBe("HostAuthError");
+    expect(err.message).toContain("403");
+  });
+
   it("throws HostAuthError on 401/403 without leaking the token", async () => {
     const { fetchImpl } = fakeFetch({ "/2.0/user": 401 });
     const client = createBitbucketClient({ token: TOKEN, workspaces: [], fetchImpl });

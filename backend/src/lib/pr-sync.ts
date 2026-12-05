@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { GitHost, IntegrationStatus } from "@job-tracker/shared";
 import * as schema from "../db/schema/index";
@@ -71,7 +71,14 @@ export async function upsertPullRequest(db: Db, pr: HostPr, now: Date): Promise<
   const [row] = await db
     .insert(pullRequests)
     .values(values)
-    .onConflictDoUpdate({ target: [pullRequests.host, pullRequests.repo, pullRequests.number], set: changes })
+    .onConflictDoUpdate({
+      target: [pullRequests.host, pullRequests.repo, pullRequests.number],
+      set: {
+        ...changes,
+        // Keep the first close time: Bitbucket's stand-in (updated_on) moves on every later comment.
+        closedAt: sql`CASE WHEN excluded.closed_at IS NULL THEN NULL ELSE COALESCE(${pullRequests.closedAt}, excluded.closed_at) END`,
+      },
+    })
     .returning({ id: pullRequests.id });
   return row.id;
 }

@@ -88,6 +88,18 @@ describe("syncPullRequests", () => {
     expect(status.find((s) => s.host === "github")).toMatchObject({ connected: true, account: "Ben on github" });
   });
 
+  it("keeps the first merge time when a later sync sees a newer closedAt", async () => {
+    await project({ repos: ["theotech/spfio-core"], repoHosts: { "theotech/spfio-core": "bitbucket" } });
+    const merged = new Date("2026-12-01T10:00:00Z");
+    await syncPullRequests(ctx.db, { bitbucket: fakeClient("bitbucket", { "theotech/spfio-core": [pr({ state: "merged", closedAt: merged })] }) }, NOW);
+    // A comment after the merge bumps Bitbucket's updated_on, which the client reports as closedAt.
+    await syncPullRequests(ctx.db, {
+      bitbucket: fakeClient("bitbucket", { "theotech/spfio-core": [pr({ state: "merged", closedAt: new Date("2026-12-03T10:00:00Z") })] }),
+    }, NOW);
+    const [row] = await ctx.db.select().from(pullRequests);
+    expect(row.closedAt?.toISOString()).toBe(merged.toISOString());
+  });
+
   it("reports a missing host as not connected with a hint", async () => {
     await syncPullRequests(ctx.db, {}, NOW);
     const bb = getIntegrationStatus().find((s) => s.host === "bitbucket");

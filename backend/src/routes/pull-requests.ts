@@ -4,6 +4,7 @@ import { db } from "../db/client";
 import { pullRequests, taskPullRequests, tasks } from "../db/schema/index";
 import { parseId } from "../utils/route-helpers";
 import { prsForTask } from "../lib/pr-queries";
+import { linkAsWork } from "../lib/pr-links";
 
 export const pullRequestsRouter = new Hono();
 
@@ -22,7 +23,7 @@ pullRequestsRouter.post("/:id/link", async (c) => {
   const [pr] = await db.select({ id: pullRequests.id }).from(pullRequests).where(eq(pullRequests.id, id));
   const [task] = await db.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, taskId));
   if (!pr || !task) return c.json({ error: "Not found" }, 404);
-  await db.insert(taskPullRequests).values({ taskId, pullRequestId: id }).onConflictDoNothing();
+  await linkAsWork(db, id, taskId);
   return c.json({ success: true }, 201);
 });
 
