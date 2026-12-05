@@ -112,6 +112,7 @@ Coding agents can log follow-up tasks onto a job by git repo. Link a repo to a j
 | `status` | no | `todo` (default), `in_progress`, `done` |
 | `dueDate` | no | `YYYY-MM-DD` |
 | `sourceRef` | no | PR URL, branch, or commit |
+| `prUrl` | no | full GitHub or Bitbucket PR web URL; links the task to that PR as "found in" |
 
 Responses: `201 { task, project }`, `400 { error, fields }` (including both or neither of `repo`/`project`), `404` repo not linked or no active project with that name, `409` more than one match.
 
