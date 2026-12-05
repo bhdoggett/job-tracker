@@ -147,6 +147,7 @@ export interface Profile {
 }
 
 export { normalizeRepo } from "./repo";
+export * from "./git-hosts";
 
 export type TaskWithProject = Task & { projectName: string | null };
 export type InvoiceWithProject = Invoice & { projectName: string };
