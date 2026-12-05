@@ -9,6 +9,7 @@ import { InvoiceCard } from "../components/today/InvoiceCard";
 import { DueTasks } from "../components/today/DueTasks";
 import { WeekStrip } from "../components/today/WeekStrip";
 import { LogTimePanel } from "../components/today/LogTimePanel";
+import { localToday } from "../lib/localDate";
 import styles from "./TodayPage.module.css";
 
 function addDays(date: string, n: number): string {
@@ -41,18 +42,46 @@ export function TodayPage() {
     setData(next);
   }, []);
 
-  useEffect(() => {
-    const init = async () => {
-      try {
-        await invoicesApi.autoDraft();
-      } catch (err) {
-        console.error(err);
-      }
-      load().catch(console.error);
-    };
-    init();
-    projectsApi.list("active").then(setProjects).catch(console.error);
+  /** Drafts any invoices that are due, then loads the current week. */
+  const loadFresh = useCallback(async () => {
+    try {
+      await invoicesApi.autoDraft();
+    } catch (err) {
+      console.error(err);
+    }
+    await load();
   }, [load]);
+
+  useEffect(() => {
+    loadFresh().catch(console.error);
+    projectsApi.list("active").then(setProjects).catch(console.error);
+  }, [loadFresh]);
+
+  // A page left open past midnight (e.g. the desktop app) must move to the new day.
+  // Check when the window regains focus or becomes visible, and once a minute.
+  useEffect(() => {
+    if (!data) return;
+    const checkForNewDay = () => {
+      if (document.visibilityState === "hidden" || localToday() === data.today) return;
+      const viewingTodaysWeek = data.today >= data.weekStart && data.today <= addDays(data.weekStart, 6);
+      if (viewingTodaysWeek) {
+        // Jump to the current week and select the new today.
+        shownWeek.current = null;
+        loadFresh().catch(console.error);
+      } else {
+        // Catching up on a past week: stay there, just refresh "today".
+        load(data.weekStart).catch(console.error);
+      }
+    };
+    window.addEventListener("focus", checkForNewDay);
+    document.addEventListener("visibilitychange", checkForNewDay);
+    const timer = window.setInterval(checkForNewDay, 60_000);
+    return () => {
+      window.removeEventListener("focus", checkForNewDay);
+      document.removeEventListener("visibilitychange", checkForNewDay);
+      window.clearInterval(timer);
+    };
+  }, [data, load, loadFresh]);
 
   const refresh = () => {
     if (data) load(data.weekStart).catch(console.error);
