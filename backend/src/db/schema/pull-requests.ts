@@ -30,6 +30,11 @@ export const taskPullRequests = pgTable(
   {
     taskId: integer("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
     pullRequestId: integer("pull_request_id").notNull().references(() => pullRequests.id, { onDelete: "cascade" }),
+    /**
+     * work: the task's work is done in this PR (counts as covering the PR; merge offers "mark done").
+     * origin: the task was found while working on this PR (agent follow-ups); informational only.
+     */
+    kind: varchar("kind", { length: 10 }).notNull().default("work").$type<"work" | "origin">(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({ pk: primaryKey({ columns: [t.taskId, t.pullRequestId] }) })

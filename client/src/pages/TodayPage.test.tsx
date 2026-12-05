@@ -41,6 +41,8 @@ function response(over: Partial<TodayResponse> = {}): TodayResponse {
     week,
     invoices: { drafts: [], unpaid: [] },
     lastProjectId: 3,
+    unlinkedPrs: [],
+    mergedOpenTasks: [],
     ...over,
   };
 }

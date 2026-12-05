@@ -5,6 +5,7 @@ import { db } from "../db/client";
 import { invoices, projects, tasks, timeEntries } from "../db/schema/index";
 import { addDays, bucketWeek, classifyDue, mondayOf } from "../lib/today";
 import { isRealDate } from "../lib/agent-tasks";
+import { todayPrData } from "../lib/pr-queries";
 
 /** Aggregate data for the Today screen: due tasks, the week's hours, and invoices needing attention. */
 export const todayRouter = new Hono();
@@ -56,9 +57,16 @@ todayRouter.get("/", async (c) => {
     .orderBy(desc(timeEntries.createdAt))
     .limit(1);
 
+  // PR data must never break Today: on failure, show none.
+  const prData = await todayPrData(db, new Date()).catch((err) => {
+    console.error("Today PR data failed:", err);
+    return { unlinkedPrs: [], mergedOpenTasks: [] };
+  });
+
   return c.json({
     today,
     weekStart,
+    ...prData,
     due: classifyDue(openTasks, today),
     undated: openTasks.filter((t) => t.dueDate === null),
     week: bucketWeek(weekEntries, weekStart),

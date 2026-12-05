@@ -159,7 +159,8 @@ export async function autoLinkTasks(db: Db, now = new Date()): Promise<number> {
         .from(pullRequests)
         .where(and(eq(pullRequests.host, match.host), eq(pullRequests.repo, match.repo), eq(pullRequests.number, match.number)));
       if (!pr) continue; // not synced yet: try again next run
-      await db.insert(taskPullRequests).values({ taskId: task.id, pullRequestId: pr.id }).onConflictDoNothing();
+      // source_ref names where a follow-up was found, not where it gets done.
+      await db.insert(taskPullRequests).values({ taskId: task.id, pullRequestId: pr.id, kind: "origin" }).onConflictDoNothing();
       linked++;
     }
     await db.update(tasks).set({ prAutoLinkedAt: now }).where(eq(tasks.id, task.id));

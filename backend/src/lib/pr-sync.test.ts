@@ -110,7 +110,7 @@ describe("autoLinkTasks", () => {
     await syncPullRequests(ctx.db, { bitbucket: fakeClient("bitbucket", { "theotech/spfio-core": [pr({})] }) }, NOW);
 
     expect(await autoLinkTasks(ctx.db, NOW)).toBe(1);
-    expect(await ctx.db.select().from(taskPullRequests)).toHaveLength(1);
+    expect((await ctx.db.select().from(taskPullRequests)).map((l) => l.kind)).toEqual(["origin"]);
     const [after] = await ctx.db.select().from(tasks).where(eq(tasks.id, t.id));
     expect(after.prAutoLinkedAt).not.toBeNull();
 

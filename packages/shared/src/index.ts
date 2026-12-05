@@ -1,4 +1,4 @@
-import type { GitHost } from "./git-hosts";
+import type { GitHost, PrState, PullRequestSummary } from "./git-hosts";
 // Enums as string unions
 export type ProjectStatus = "active" | "completed" | "archived";
 export type RateType = "hourly" | "fixed";
@@ -39,6 +39,8 @@ export interface Task {
   sourceRef: string | null;
   prAutoLinkedAt: string | null;
   mergePromptDismissedAt: string | null;
+  /** States of linked PRs (GET /api/tasks only). */
+  prStates?: PrState[];
   createdAt: string;
   updatedAt: string;
 }
@@ -166,4 +168,8 @@ export interface TodayResponse {
   week: { date: string; minutes: number }[];
   invoices: { drafts: InvoiceWithProject[]; unpaid: InvoiceWithProject[] };
   lastProjectId: number | null;
+  /** My PRs (open or closed in the last 14 days) in linked repos with no task. */
+  unlinkedPrs: PullRequestSummary[];
+  /** Open tasks whose linked PRs are all merged or declined. */
+  mergedOpenTasks: (TaskWithProject & { pullRequests: PullRequestSummary[] })[];
 }
