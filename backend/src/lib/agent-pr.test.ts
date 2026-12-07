@@ -52,4 +52,12 @@ describe("linkTaskToPr", () => {
     expect(failing).toMatchObject({ linked: false, error: "HTTP 500" });
     expect(await ctx.db.select().from(taskPullRequests)).toHaveLength(0);
   });
+
+  it("links as 'work' when asked, upgrading an existing 'found in' link", async () => {
+    const [pr] = await ctx.db.insert(pullRequests).values({ ...ref, title: "t", url: "u", state: "open", createdAtHost: NOW, updatedAtHost: NOW }).returning();
+    await ctx.db.insert(taskPullRequests).values({ taskId, pullRequestId: pr.id, kind: "origin" });
+    const r = await linkTaskToPr(ctx.db, {}, taskId, ref, NOW, "work");
+    expect(r).toMatchObject({ linked: true, pullRequest: { number: 1544, linkKind: "work" } });
+    expect((await ctx.db.select().from(taskPullRequests)).map((l) => l.kind)).toEqual(["work"]);
+  });
 });

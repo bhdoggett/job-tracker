@@ -31,7 +31,7 @@ describe("parseAgentTask", () => {
   it("applies defaults", () =>
     expect(parseAgentTask(base)).toEqual({
       ok: true,
-      value: { ...base, project: null, description: null, status: "todo", dueDate: null, sourceRef: null, prUrl: null },
+      value: { ...base, project: null, description: null, status: "todo", dueDate: null, sourceRef: null, prUrl: null, prKind: "origin" },
     }));
 
   it("normalizes repo in output", () => {
@@ -109,5 +109,16 @@ describe("parseAgentTask prUrl", () => {
   it("is null when absent", () => {
     const r = parseAgentTask(base);
     expect(r.ok && r.value.prUrl).toBeNull();
+  });
+  it("links as 'found in' unless prKind is 'work'", () => {
+    const pr = "https://bitbucket.org/theotech/spfio-core/pull-requests/1544";
+    const dflt = parseAgentTask({ ...base, prUrl: pr });
+    expect(dflt.ok && dflt.value.prKind).toBe("origin");
+    const work = parseAgentTask({ ...base, prUrl: pr, prKind: "work" });
+    expect(work.ok && work.value.prKind).toBe("work");
+  });
+  it("rejects an unknown prKind", () => {
+    const r = parseAgentTask({ ...base, prKind: "mine" });
+    expect(!r.ok && r.fields.prKind).toBe('prKind must be "work" or "origin"');
   });
 });

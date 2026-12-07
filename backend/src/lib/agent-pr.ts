@@ -6,6 +6,7 @@ import { pullRequests, taskPullRequests, tasks } from "../db/schema/index";
 import type { HostClients } from "./hosts/index";
 import { upsertPullRequest } from "./pr-sync";
 import { prsForTask } from "./pr-queries";
+import { linkAsWork } from "./pr-links";
 
 type Db = PostgresJsDatabase<typeof schema>;
 
@@ -16,7 +17,8 @@ export interface LinkResult {
 }
 
 /**
- * Links an agent-added task to the PR it was found in ("origin"). A PR not synced yet is
+ * Links an agent's task to a PR: as the PR it was found in ("origin", default) or as the PR's
+ * work ("work", which also upgrades an existing origin link). A PR not synced yet is
  * fetched from its host once; any failure is reported, never thrown, so the task is kept.
  */
 export async function linkTaskToPr(
@@ -24,7 +26,8 @@ export async function linkTaskToPr(
   clients: HostClients,
   taskId: number,
   ref: { host: GitHost; repo: string; number: number },
-  now = new Date()
+  now = new Date(),
+  kind: "work" | "origin" = "origin"
 ): Promise<LinkResult> {
   let [row] = await db
     .select({ id: pullRequests.id })
@@ -43,7 +46,8 @@ export async function linkTaskToPr(
     }
   }
 
-  await db.insert(taskPullRequests).values({ taskId, pullRequestId: row.id, kind: "origin" }).onConflictDoNothing();
+  if (kind === "work") await linkAsWork(db, row.id, taskId, now);
+  else await db.insert(taskPullRequests).values({ taskId, pullRequestId: row.id, kind: "origin" }).onConflictDoNothing();
   await db.update(tasks).set({ prAutoLinkedAt: now }).where(eq(tasks.id, taskId));
   const pullRequest = (await prsForTask(db, taskId)).find((p) => p.id === row.id) ?? null;
   return { linked: true, error: null, pullRequest };

@@ -76,6 +76,12 @@ export async function todayPrData(db: Db, now: Date) {
   return { unlinkedPrs, mergedOpenTasks };
 }
 
+/** The Today screen's "PRs without a task", limited to one project. */
+export async function unlinkedPrsForProject(db: Db, projectId: number, now: Date): Promise<PullRequestSummary[]> {
+  const { unlinkedPrs } = await todayPrData(db, now);
+  return unlinkedPrs.filter((p) => p.projectId === projectId);
+}
+
 export async function prsForTask(db: Db, taskId: number): Promise<(PullRequestSummary & { linkKind: "work" | "origin" })[]> {
   const index = await activeRepoIndex(db);
   const rows = await db

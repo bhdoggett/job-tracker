@@ -4,10 +4,12 @@ import { and, arrayContains, asc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/client";
 import { projects, tasks, timeEntries, timeEntryTasks } from "../db/schema/index";
 import { normalizeRepo, parseAgentTask, matchProjectsByName } from "../lib/agent-tasks";
+import { parsePrUrl } from "@job-tracker/shared";
 import { parseAgentTimeEntry } from "../lib/agent-time";
 import { resolveFolderRepo, pickFolderNative } from "../lib/repo-folder";
 import { linkTaskToPr } from "../lib/agent-pr";
 import { getHostClients } from "../lib/hosts/index";
+import { unlinkedPrsForProject } from "../lib/pr-queries";
 
 /**
  * Endpoints for coding agents working in a git repo: list and log tasks, and
@@ -113,12 +115,22 @@ agentRouter.post("/tasks", async (c) => {
     .returning();
 
   if (!input.prUrl) return c.json({ task, project: resolved.project, pullRequest: null }, 201);
-  const link = await linkTaskToPr(db, getHostClients(), task.id, input.prUrl);
+  const link = await linkTaskToPr(db, getHostClients(), task.id, input.prUrl, new Date(), input.prKind);
   return c.json(
     { task, project: resolved.project, pullRequest: link.pullRequest, ...(link.error ? { prError: link.error } : {}) },
     201
   );
 });
+
+/**
+ * A project's tasks, plus the PRs Today lists as needing a task, so an agent logging time
+ * can add tasks for them (with a description) or link them to existing tasks.
+ */
+async function tasksResponse(c: Context, project: ProjectRef) {
+  const rows = await db.select().from(tasks).where(eq(tasks.projectId, project.id)).orderBy(asc(tasks.id));
+  const unlinkedPrs = await unlinkedPrsForProject(db, project.id, new Date()).catch(() => []);
+  return c.json({ project, tasks: rows, unlinkedPrs });
+}
 
 agentRouter.get("/tasks", async (c) => {
   const raw = c.req.query("repo");
@@ -130,12 +142,7 @@ agentRouter.get("/tasks", async (c) => {
   if (projectName) {
     const byName = await resolveProjectByName(c, projectName);
     if ("response" in byName) return byName.response;
-    const rows = await db
-      .select()
-      .from(tasks)
-      .where(eq(tasks.projectId, byName.project.id))
-      .orderBy(asc(tasks.id));
-    return c.json({ project: byName.project, tasks: rows });
+    return tasksResponse(c, byName.project);
   }
   const repo = raw ? normalizeRepo(raw) : null;
   if (!repo) {
@@ -146,12 +153,32 @@ agentRouter.get("/tasks", async (c) => {
   }
   const resolved = await resolveProject(c, repo);
   if ("response" in resolved) return resolved.response;
-  const rows = await db
-    .select()
+  return tasksResponse(c, resolved.project);
+});
+
+/** Links an existing task to a PR as the PR's work (Today's "Link to existing"). */
+agentRouter.post("/tasks/:id/pull-requests", async (c) => {
+  const taskId = Number(c.req.param("id"));
+  const body = await c.req.json().catch(() => null);
+  const fields: Record<string, string> = {};
+  const repo = body && typeof body.repo === "string" ? normalizeRepo(body.repo) : null;
+  const pr = body && typeof body.prUrl === "string" ? parsePrUrl(body.prUrl) : null;
+  if (!repo) fields.repo = 'repo must be "owner/name" or a git remote URL';
+  if (!pr) fields.prUrl = "prUrl must be a GitHub or Bitbucket pull request URL";
+  if (!Number.isInteger(taskId) || taskId <= 0) fields.id = "task id must be a positive integer";
+  if (!repo || !pr || Object.keys(fields).length > 0) return c.json({ error: "Invalid link", fields }, 400);
+
+  const resolved = await resolveProject(c, repo);
+  if ("response" in resolved) return resolved.response;
+  const [task] = await db
+    .select({ id: tasks.id })
     .from(tasks)
-    .where(eq(tasks.projectId, resolved.project.id))
-    .orderBy(asc(tasks.id));
-  return c.json({ project: resolved.project, tasks: rows });
+    .where(and(eq(tasks.id, taskId), eq(tasks.projectId, resolved.project.id)));
+  if (!task) return c.json({ error: `Task ${taskId} is not a task of ${resolved.project.name}` }, 404);
+
+  const link = await linkTaskToPr(db, getHostClients(), taskId, pr, new Date(), "work");
+  if (!link.linked) return c.json({ error: link.error ?? "Could not link the PR" }, 502);
+  return c.json({ pullRequest: link.pullRequest }, 201);
 });
 
 /**

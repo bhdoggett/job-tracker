@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { setupTestDb } from "./backup/test-db";
 import { projects, tasks, pullRequests, taskPullRequests } from "../db/schema/index";
-import { prsForTask, todayPrData } from "./pr-queries";
+import { prsForTask, todayPrData, unlinkedPrsForProject } from "./pr-queries";
 
 type Ctx = Awaited<ReturnType<typeof setupTestDb>>;
 let ctx: Ctx;
@@ -57,5 +57,22 @@ describe("prsForTask", () => {
     const [t] = await ctx.db.insert(tasks).values({ projectId: p.id, title: "x" }).returning();
     await ctx.db.insert(taskPullRequests).values({ taskId: t.id, pullRequestId: pr.id });
     expect((await prsForTask(ctx.db, t.id)).map((x) => [x.number, x.projectName, x.linkKind])).toEqual([[9, "Spfio", "work"]]);
+  });
+});
+
+describe("unlinkedPrsForProject", () => {
+  it("returns only that project's PRs that still need a task", async () => {
+    const [p] = await ctx.db.insert(projects).values({ name: "Spfio", clientName: "T", rate: "1", repos: ["theotech/spfio-core"] }).returning();
+    const [q] = await ctx.db.insert(projects).values({ name: "Other", clientName: "T", rate: "1", repos: ["me/other"] }).returning();
+    const [, covered] = await ctx.db.insert(pullRequests).values([
+      prRow({ number: 1 }),
+      prRow({ number: 2 }),
+      prRow({ repo: "me/other", number: 3 }),
+    ]).returning();
+    const [t] = await ctx.db.insert(tasks).values({ projectId: p.id, title: "x" }).returning();
+    await ctx.db.insert(taskPullRequests).values({ taskId: t.id, pullRequestId: covered.id, kind: "work" });
+
+    expect((await unlinkedPrsForProject(ctx.db, p.id, NOW)).map((x) => x.number)).toEqual([1]);
+    expect((await unlinkedPrsForProject(ctx.db, q.id, NOW)).map((x) => x.number)).toEqual([3]);
   });
 });
