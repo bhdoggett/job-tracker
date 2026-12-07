@@ -25,14 +25,21 @@ async function gitRepo(name: string, remote?: string): Promise<string> {
 describe("resolveFolderRepo", () => {
   it("returns normalized origin remote", async () => {
     const dir = await gitRepo("a", "git@github.com:Acme/Site.git");
-    expect(await resolveFolderRepo(dir)).toEqual({ ok: true, repo: "acme/site" });
+    expect(await resolveFolderRepo(dir)).toEqual({ ok: true, repo: "acme/site", host: "github" });
+  });
+
+  it("reports a Bitbucket host, and null for other hosts", async () => {
+    const bb = await gitRepo("bb", "git@bitbucket.org:theotech/spfio-core.git");
+    expect(await resolveFolderRepo(bb)).toEqual({ ok: true, repo: "theotech/spfio-core", host: "bitbucket" });
+    const gl = await gitRepo("gl", "https://gitlab.com/acme/x.git");
+    expect(await resolveFolderRepo(gl)).toEqual({ ok: true, repo: "acme/x", host: null });
   });
 
   it("works from a subfolder of the repo", async () => {
     const dir = await gitRepo("b", "https://github.com/acme/api.git");
     const sub = join(dir, "src");
     await mkdir(sub);
-    expect(await resolveFolderRepo(sub)).toEqual({ ok: true, repo: "acme/api" });
+    expect(await resolveFolderRepo(sub)).toEqual({ ok: true, repo: "acme/api", host: "github" });
   });
 
   it("rejects a folder with no origin remote", async () => {

@@ -9,10 +9,12 @@ import { invoicesApi } from "../api/invoices";
 import { projectsApi } from "../api/projects";
 import { tasksApi } from "../api/tasks";
 import { timeEntriesApi } from "../api/time-entries";
+import { activityApi } from "../api/activity";
 import { localToday } from "../lib/localDate";
 import { act } from "@testing-library/react";
 
 vi.mock("../api/today", () => ({ todayApi: { get: vi.fn() } }));
+vi.mock("../api/activity", () => ({ activityApi: { forDay: vi.fn() } }));
 vi.mock("../api/invoices", () => ({ invoicesApi: { autoDraft: vi.fn() } }));
 vi.mock("../api/projects", () => ({ projectsApi: { list: vi.fn() } }));
 vi.mock("../api/tasks", () => ({ tasksApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() } }));
@@ -22,7 +24,7 @@ vi.mock("../api/time-entries", () => ({ timeEntriesApi: { list: vi.fn(), create:
 let nextId = 1;
 const task = (title: string, over: Partial<TaskWithProject> = {}): TaskWithProject => ({
   id: nextId++, projectId: 3, projectName: "Spfio: Ongoing", title, description: null, status: "todo",
-  dueDate: null, createdBy: null, sourceRef: null, createdAt: "", updatedAt: "", ...over,
+  dueDate: null, createdBy: null, sourceRef: null, prAutoLinkedAt: null, mergePromptDismissedAt: null, createdAt: "", updatedAt: "", ...over,
 });
 const invoice = (over: Partial<InvoiceWithProject>): InvoiceWithProject =>
   ({ id: 1, projectId: 3, projectName: "Spfio: Ongoing", invoiceNumber: "INV-2026-016", status: "draft",
@@ -41,6 +43,8 @@ function response(over: Partial<TodayResponse> = {}): TodayResponse {
     week,
     invoices: { drafts: [], unpaid: [] },
     lastProjectId: 3,
+    unlinkedPrs: [],
+    mergedOpenTasks: [],
     ...over,
   };
 }
@@ -61,6 +65,7 @@ beforeEach(() => {
   ]);
   vi.mocked(tasksApi.list).mockResolvedValue([]);
   vi.mocked(timeEntriesApi.list).mockResolvedValue([]);
+  vi.mocked(activityApi.forDay).mockResolvedValue({ date: "2026-12-04", items: [], unavailable: [] });
   vi.mocked(timeEntriesApi.create).mockResolvedValue({} as never);
   vi.mocked(localToday).mockReturnValue("2026-12-04");
 });

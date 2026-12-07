@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import type { Project, Task, TimeEntry } from "@job-tracker/shared";
+import type { Project, PullRequestSummary, Task, TimeEntry } from "@job-tracker/shared";
 import { tasksApi } from "../api/tasks";
+import { pullRequestsApi } from "../api/pull-requests";
+import { PrLink } from "./today/PrCard";
 import { timeEntriesApi } from "../api/time-entries";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
@@ -25,28 +27,66 @@ interface Props {
   meta?: React.ReactNode;
   /** Extra controls under the details, e.g. a "Log time" button. */
   actions?: React.ReactNode;
+  /** Title to start with when adding, e.g. a PR's title. */
+  initialTitle?: string;
 }
 
-const formFor = (t: Task | null) => ({
-  title: t?.title ?? "",
+const formFor = (t: Task | null, initialTitle = "") => ({
+  title: t?.title ?? initialTitle,
   description: t?.description ?? "",
   status: t?.status ?? ("todo" as Task["status"]),
   dueDate: t?.dueDate ?? "",
 });
 
 /** View a task (with its time logs), switch to Edit, save or delete; or add a new task. */
-export function TaskModal({ task, projectId = null, projects, onClose, onSaved, onDeleted, meta, actions }: Props) {
+export function TaskModal({ task, projectId = null, projects, onClose, onSaved, onDeleted, meta, actions, initialTitle }: Props) {
   const [editingTaskMode, setEditingTaskMode] = useState(task === null);
-  const [taskForm, setTaskForm] = useState(() => formFor(task));
+  const [taskForm, setTaskForm] = useState(() => formFor(task, initialTitle));
   const [newProjectId, setNewProjectId] = useState(projectId === null ? "" : String(projectId));
   const [taskTimeLogs, setTaskTimeLogs] = useState<TimeEntry[]>([]);
   const [loadingTaskLogs, setLoadingTaskLogs] = useState(task !== null);
+  const [prs, setPrs] = useState<(PullRequestSummary & { linkKind: "work" | "origin" })[]>([]);
 
   useEffect(() => {
     if (!task) return;
     setLoadingTaskLogs(true);
     timeEntriesApi.list({ taskId: task.id }).then(setTaskTimeLogs).catch(() => setTaskTimeLogs([])).finally(() => setLoadingTaskLogs(false));
+    pullRequestsApi.forTask(task.id).then(setPrs).catch(() => setPrs([]));
   }, [task?.id]);
+
+  const unlink = async (prId: number) => {
+    if (!task) return;
+    await pullRequestsApi.unlink(prId, task.id);
+    setPrs((list) => list.filter((p) => p.id !== prId));
+  };
+
+  const prList = (editing: boolean) =>
+    prs.length > 0 && (
+      <div className={styles.prs}>
+        <span className={styles.taskTimeLogsTitle}>Pull requests</span>
+        <ul className={styles.prList}>
+          {prs.map((pr) => (
+            <li key={pr.id} className={styles.prItem}>
+              <PrLink pr={pr} />
+              <Badge value={pr.state} />
+              {pr.linkKind === "origin" && (
+                <span className={styles.prKind} title="This task was found while working on this PR">found in</span>
+              )}
+              {editing && (
+                <button
+                  type="button"
+                  className={styles.unlink}
+                  onClick={() => unlink(pr.id)}
+                  aria-label={`Unlink ${pr.repo.split("/")[1]} #${pr.number}`}
+                >
+                  Unlink
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
 
   const handleDeleteTask = async (t: Task) => {
     if (!confirm(`Delete "${t.title}"?`)) return;
@@ -131,6 +171,7 @@ export function TaskModal({ task, projectId = null, projects, onClose, onSaved, 
             <option value="in_progress">In Progress</option>
             <option value="done">Done</option>
           </Select>
+          {task && prList(true)}
           <div className={styles.formActions}>
             <Button type="submit">{task ? "Save Changes" : "Add Task"}</Button>
             {task && (
@@ -152,6 +193,7 @@ export function TaskModal({ task, projectId = null, projects, onClose, onSaved, 
             <p className={styles.taskDescription}>{task.description}</p>
           )}
           {actions && <div className={styles.actions}>{actions}</div>}
+          {prList(false)}
           <div className={styles.taskTimeLogs}>
             <div className={styles.taskTimeLogsHeader}>
               <span className={styles.taskTimeLogsTitle}>Time Logs</span>

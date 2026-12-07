@@ -12,6 +12,8 @@ const task = (over: Partial<Task> = {}): Task => ({
   dueDate: null,
   createdBy: "Claude Code",
   sourceRef: null,
+  prAutoLinkedAt: null,
+  mergePromptDismissedAt: null,
   createdAt: "",
   updatedAt: "",
   ...over,

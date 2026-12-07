@@ -112,12 +112,14 @@ Coding agents can log follow-up tasks onto a job by git repo. Link a repo to a j
 | `status` | no | `todo` (default), `in_progress`, `done` |
 | `dueDate` | no | `YYYY-MM-DD` |
 | `sourceRef` | no | PR URL, branch, or commit |
+| `prUrl` | no | full GitHub or Bitbucket PR web URL; links the task to that PR as "found in" |
+| `prKind` | no | `origin` (default, "found in") or `work`: the task is the PR's work, so Today stops listing the PR |
 
-Responses: `201 { task, project }`, `400 { error, fields }` (including both or neither of `repo`/`project`), `404` repo not linked or no active project with that name, `409` more than one match.
+Responses: `201 { task, project, pullRequest }` (plus `prError` when the PR couldn't be linked), `400 { error, fields }` (including both or neither of `repo`/`project`), `404` repo not linked or no active project with that name, `409` more than one match.
 
 `GET /api/agent/projects?repo=<repo>` returns the job a repo resolves to. `GET /api/agent/projects` with no query lists active projects.
 
-`GET /api/agent/tasks?repo=<repo>` or `?project=<name>` lists a job's tasks. `POST /api/agent/time-entries` logs hours the user reports against a repo's job (see the skill for the body).
+`GET /api/agent/tasks?repo=<repo>` or `?project=<name>` lists a job's tasks, plus `unlinkedPrs`: the job's PRs that Today lists as needing a task. `POST /api/agent/tasks/:id/pull-requests` with `{ repo, prUrl }` links an existing task to a PR as its work. `POST /api/agent/time-entries` logs hours the user reports against a repo's job (see the skill for the body).
 
 The server listens on `PORT` from `.env` (default `3001`; the Electron app and Vite proxy expect `3300`). For Claude Code, a `jobz-followup` skill in `~/.claude/skills/` teaches agents when and how to call this.
 

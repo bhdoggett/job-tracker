@@ -6,6 +6,7 @@ import { projectsApi } from "../api/projects";
 import { Button } from "../components/ui/Button";
 import { TaskModal } from "../components/TaskModal";
 import { InvoiceCard } from "../components/today/InvoiceCard";
+import { PrCard } from "../components/today/PrCard";
 import { DueTasks } from "../components/today/DueTasks";
 import { WeekStrip } from "../components/today/WeekStrip";
 import { LogTimePanel } from "../components/today/LogTimePanel";
@@ -103,6 +104,7 @@ export function TodayPage() {
       {data && (
         <div className={styles.body}>
           <InvoiceCard drafts={data.invoices.drafts} unpaid={data.invoices.unpaid} today={data.today} />
+          <PrCard unlinkedPrs={data.unlinkedPrs} mergedOpenTasks={data.mergedOpenTasks} onChanged={refresh} />
 
           <div className={styles.columns}>
             <section className={styles.panel} aria-labelledby="today-due">

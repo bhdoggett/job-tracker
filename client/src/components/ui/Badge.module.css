@@ -17,3 +17,6 @@
 .draft       { background: var(--color-neutral-surface);  color: var(--color-neutral-fg); }
 .sent        { background: var(--color-info-surface);     color: var(--color-info-fg); }
 .paid        { background: var(--color-success-surface);  color: var(--color-success-fg); }
+.open        { background: var(--color-info-surface);     color: var(--color-info-fg); }
+.merged      { background: var(--color-success-surface);  color: var(--color-success-fg); }
+.declined    { background: var(--color-neutral-surface);  color: var(--color-neutral-fg); }

@@ -31,7 +31,7 @@ describe("parseAgentTask", () => {
   it("applies defaults", () =>
     expect(parseAgentTask(base)).toEqual({
       ok: true,
-      value: { ...base, project: null, description: null, status: "todo", dueDate: null, sourceRef: null },
+      value: { ...base, project: null, description: null, status: "todo", dueDate: null, sourceRef: null, prUrl: null, prKind: "origin" },
     }));
 
   it("normalizes repo in output", () => {
@@ -94,4 +94,31 @@ describe("matchProjectsByName", () => {
   it("matches case-insensitively, trimmed", () => expect(matchProjectsByName(ps, "  spfio: ongoing ")).toHaveLength(1));
   it("returns all duplicates", () => expect(matchProjectsByName(ps, "ACME")).toHaveLength(2));
   it("returns none", () => expect(matchProjectsByName(ps, "nope")).toEqual([]));
+});
+
+describe("parseAgentTask prUrl", () => {
+  const base = { repo: "theotech/spfio-core", title: "t", createdBy: "Claude Code" };
+  it("parses a Bitbucket PR URL", () => {
+    const r = parseAgentTask({ ...base, prUrl: "https://bitbucket.org/theotech/spfio-core/pull-requests/1544" });
+    expect(r.ok && r.value.prUrl).toEqual({ host: "bitbucket", repo: "theotech/spfio-core", number: 1544 });
+  });
+  it("rejects a URL that is not a PR", () => {
+    const r = parseAgentTask({ ...base, prUrl: "https://bitbucket.org/theotech/spfio-core/src/main" });
+    expect(!r.ok && r.fields.prUrl).toBe("prUrl must be a GitHub or Bitbucket pull request URL");
+  });
+  it("is null when absent", () => {
+    const r = parseAgentTask(base);
+    expect(r.ok && r.value.prUrl).toBeNull();
+  });
+  it("links as 'found in' unless prKind is 'work'", () => {
+    const pr = "https://bitbucket.org/theotech/spfio-core/pull-requests/1544";
+    const dflt = parseAgentTask({ ...base, prUrl: pr });
+    expect(dflt.ok && dflt.value.prKind).toBe("origin");
+    const work = parseAgentTask({ ...base, prUrl: pr, prKind: "work" });
+    expect(work.ok && work.value.prKind).toBe("work");
+  });
+  it("rejects an unknown prKind", () => {
+    const r = parseAgentTask({ ...base, prKind: "mine" });
+    expect(!r.ok && r.fields.prKind).toBe('prKind must be "work" or "origin"');
+  });
 });

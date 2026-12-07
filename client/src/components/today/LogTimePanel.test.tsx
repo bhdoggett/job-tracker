@@ -5,15 +5,17 @@ import type { Project, Task } from "@job-tracker/shared";
 import { LogTimePanel, parseHours } from "./LogTimePanel";
 import { tasksApi } from "../../api/tasks";
 import { timeEntriesApi } from "../../api/time-entries";
+import { activityApi } from "../../api/activity";
 
 vi.mock("../../api/tasks", () => ({ tasksApi: { list: vi.fn(), create: vi.fn() } }));
 vi.mock("../../api/time-entries", () => ({ timeEntriesApi: { list: vi.fn(), create: vi.fn() } }));
+vi.mock("../../api/activity", () => ({ activityApi: { forDay: vi.fn() } }));
 
 const project = (id: number, name: string) => ({ id, name, status: "active" }) as Project;
 const projects = [project(3, "Spfio: Ongoing"), project(5, "Acme")];
 const task = (id: number, title: string, projectId = 3): Task => ({
   id, projectId, title, description: null, status: "todo", dueDate: null,
-  createdBy: null, sourceRef: null, createdAt: "", updatedAt: "",
+  createdBy: null, sourceRef: null, prAutoLinkedAt: null, mergePromptDismissedAt: null, createdAt: "", updatedAt: "",
 });
 
 describe("parseHours", () => {
@@ -29,6 +31,7 @@ describe("LogTimePanel", () => {
     );
     vi.mocked(timeEntriesApi.list).mockResolvedValue([]);
     vi.mocked(timeEntriesApi.create).mockResolvedValue({} as never);
+    vi.mocked(activityApi.forDay).mockResolvedValue({ date: "2026-12-03", items: [], unavailable: [] });
   });
 
   const setup = (overrides: Partial<React.ComponentProps<typeof LogTimePanel>> = {}) => {
@@ -98,5 +101,42 @@ describe("LogTimePanel", () => {
     setup({ prefill: { projectId: 5, task: task(21, "Acme thing", 5) } });
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Project" })).toHaveValue("5"));
     expect(screen.getByRole("combobox", { name: "Task" })).toHaveValue("Acme thing");
+  });
+});
+
+describe("LogTimePanel activity", () => {
+  const activity = (title: string, taskIds: number[] = []) => ({
+    kind: "commit" as const, host: "bitbucket" as const, repo: "theotech/spfio-core", title, url: "u",
+    at: "2026-12-03T15:00:00Z", branch: null, pullRequestId: null, taskIds,
+  });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(tasksApi.list).mockImplementation(async (p) => (p?.projectId === 3 ? [task(11, "Write docs")] : []));
+    vi.mocked(timeEntriesApi.list).mockResolvedValue([]);
+    vi.mocked(activityApi.forDay).mockResolvedValue({
+      date: "2026-12-03", unavailable: [],
+      items: [activity("fix: thing"), activity("docs: guide", [11]), activity("other job", [99])],
+    });
+  });
+
+  const setup = () =>
+    render(<LogTimePanel projects={projects} defaultProjectId={3} date="2026-12-03" prefill={null} onLogged={vi.fn()} />);
+
+  it("appends a clicked item to Notes once", async () => {
+    setup();
+    await userEvent.click(await screen.findByRole("button", { name: "commit · fix: thing" }));
+    await userEvent.click(screen.getByRole("button", { name: "commit · fix: thing" }));
+    expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("fix: thing");
+    await userEvent.click(screen.getByRole("button", { name: "commit · other job" }));
+    expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("fix: thing; other job");
+    expect(screen.getByRole("combobox", { name: "Task" })).toHaveValue("");
+  });
+
+  it("picks the item's task when it is one of the project's tasks", async () => {
+    setup();
+    await waitFor(() => expect(tasksApi.list).toHaveBeenCalled());
+    await userEvent.click(await screen.findByRole("button", { name: "commit · docs: guide" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Task" })).toHaveValue("Write docs"));
   });
 });

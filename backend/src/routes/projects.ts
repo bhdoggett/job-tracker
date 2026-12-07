@@ -6,6 +6,7 @@ import { tasks } from "../db/schema/index";
 import { eq } from "drizzle-orm";
 import { parseId, rowOrNotFound } from "../utils/route-helpers";
 import { normalizeRepos, cleanRepoPaths } from "../lib/agent-tasks";
+import { cleanRepoHosts } from "../lib/repo-hosts";
 import { applyNoClientDefaults } from "../lib/client-project";
 
 export const projectsRouter = new Hono();
@@ -43,6 +44,7 @@ projectsRouter.post("/", async (c) => {
         Array.isArray(body.repos) ? normalizeRepos(body.repos) : [],
         body.repoPaths
       ),
+      repoHosts: cleanRepoHosts(body.repoHosts, Array.isArray(body.repos) ? normalizeRepos(body.repos) : []),
     })
     .returning();
   return c.json(row, 201);
@@ -60,8 +62,12 @@ projectsRouter.patch("/:id", async (c) => {
   if ("repos" in body) {
     body.repos = Array.isArray(body.repos) ? normalizeRepos(body.repos) : [];
     body.repoPaths = cleanRepoPaths(body.repos, body.repoPaths);
+    // Keep hosts already known for repos that stay linked when the client sends none.
+    const existing = await db.query.projects.findFirst({ where: eq(projects.id, id) });
+    body.repoHosts = cleanRepoHosts({ ...(existing?.repoHosts ?? {}), ...(body.repoHosts ?? {}) }, body.repos);
   } else {
     delete body.repoPaths;
+    delete body.repoHosts;
   }
   const [row] = await db
     .update(projects)

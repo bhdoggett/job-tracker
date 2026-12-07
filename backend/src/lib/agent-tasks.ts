@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeRepo } from "@job-tracker/shared";
+import { normalizeRepo, parsePrUrl } from "@job-tracker/shared";
 
 export { normalizeRepo };
 
@@ -82,6 +82,27 @@ const agentTaskSchema = z.object({
     })
     .transform((v) => v ?? null),
   sourceRef: optionalText,
+  /** Web URL of the PR the task came from; the task is linked to it as "found in". */
+  prUrl: z
+    .string({ error: "prUrl must be a GitHub or Bitbucket pull request URL" })
+    .nullish()
+    .transform((v, ctx) => {
+      if (v == null || v.trim() === "") return null;
+      const parsed = parsePrUrl(v);
+      if (!parsed) {
+        ctx.addIssue({ code: "custom", message: "prUrl must be a GitHub or Bitbucket pull request URL" });
+        return z.NEVER;
+      }
+      return parsed;
+    }),
+  /**
+   * How prUrl relates to the task: "origin" (default) = the task was found in that PR;
+   * "work" = the task is the PR's work, so Today stops listing the PR as needing a task.
+   */
+  prKind: z
+    .enum(["work", "origin"], { error: 'prKind must be "work" or "origin"' })
+    .nullish()
+    .transform((v) => v ?? "origin"),
 }).superRefine((v, ctx) => {
   if (v.repo && v.project) {
     ctx.addIssue({ code: "custom", path: ["project"], message: "Send either repo or project, not both" });

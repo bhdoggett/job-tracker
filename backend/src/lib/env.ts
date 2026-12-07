@@ -1,6 +1,7 @@
 import { config } from "dotenv";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { parseWorkspaces } from "./env-parse";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 config({ path: resolve(__dirname, "../../../.env") });
@@ -17,4 +18,8 @@ export const env = {
     (() => {
       throw new Error("ENCRYPTION_KEY not set");
     })(),
+  /** Bitbucket scoped API token (read-only). Optional: Bitbucket features are off without it. */
+  BITBUCKET_API_KEY: process.env.BITBUCKET_API_KEY?.trim() || null,
+  /** Extra Bitbucket workspaces to list repos from (comma list). */
+  BITBUCKET_WORKSPACES: parseWorkspaces(process.env.BITBUCKET_WORKSPACES),
 };

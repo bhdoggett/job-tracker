@@ -1,3 +1,4 @@
+import type { GitHost, PrState, PullRequestSummary } from "./git-hosts";
 // Enums as string unions
 export type ProjectStatus = "active" | "completed" | "archived";
 export type RateType = "hourly" | "fixed";
@@ -21,6 +22,8 @@ export interface Project {
   repos: string[];
   /** Local folder each repo was picked from, keyed by repo. Display only. */
   repoPaths: Record<string, string>;
+  /** Host of each linked repo; repos missing here have an unknown host. */
+  repoHosts: Record<string, GitHost>;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,6 +37,10 @@ export interface Task {
   dueDate: string | null;
   createdBy: string | null;
   sourceRef: string | null;
+  prAutoLinkedAt: string | null;
+  mergePromptDismissedAt: string | null;
+  /** States of linked PRs (GET /api/tasks only). */
+  prStates?: PrState[];
   createdAt: string;
   updatedAt: string;
 }
@@ -147,6 +154,7 @@ export interface Profile {
 }
 
 export { normalizeRepo } from "./repo";
+export * from "./git-hosts";
 
 export type TaskWithProject = Task & { projectName: string | null };
 export type InvoiceWithProject = Invoice & { projectName: string };
@@ -160,4 +168,8 @@ export interface TodayResponse {
   week: { date: string; minutes: number }[];
   invoices: { drafts: InvoiceWithProject[]; unpaid: InvoiceWithProject[] };
   lastProjectId: number | null;
+  /** My PRs (open or closed in the last 14 days) in linked repos with no task. */
+  unlinkedPrs: PullRequestSummary[];
+  /** Open tasks whose linked PRs are all merged or declined. */
+  mergedOpenTasks: (TaskWithProject & { pullRequests: PullRequestSummary[] })[];
 }
