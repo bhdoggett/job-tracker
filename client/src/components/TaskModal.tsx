@@ -10,6 +10,7 @@ import { Badge } from "./ui/Badge";
 import { Input, Select, Textarea } from "./ui/Input";
 import { TaskAttribution } from "./TaskAttribution";
 import { NoTimeWarning } from "./NoTimeWarning";
+import { Markdown } from "./Markdown";
 import styles from "./TaskModal.module.css";
 import { projectLabel } from "../lib/projectLabel";
 
@@ -172,6 +173,7 @@ export function TaskModal({ task: initialTask, projectId = null, projects, onClo
               setTaskForm((f) => ({ ...f, description: e.target.value }))
             }
           />
+          <p className={styles.fieldHint}>Markdown works here. Links open in your browser.</p>
           {!task && projects && (
             <Select
               label="Project"
@@ -223,7 +225,7 @@ export function TaskModal({ task: initialTask, projectId = null, projects, onClo
             <TaskAttribution task={task} />
           </div>
           {task.description && (
-            <p className={styles.taskDescription}>{task.description}</p>
+            <Markdown text={task.description} className={styles.taskDescription} />
           )}
           {noTime && task.projectId !== null && (
             <NoTimeWarning taskId={task.id} projectId={task.projectId} onAdded={handleAddedToEntry} />
