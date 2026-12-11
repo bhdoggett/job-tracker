@@ -3,7 +3,7 @@ import { db } from "../db/client";
 import { projects, invoices, invoiceLineItems } from "../db/schema/index";
 import { timeEntries } from "../db/schema/index";
 import { tasks } from "../db/schema/index";
-import { eq } from "drizzle-orm";
+import { eq, max, sql } from "drizzle-orm";
 import { parseId, rowOrNotFound } from "../utils/route-helpers";
 import { normalizeRepos, cleanRepoPaths } from "../lib/agent-tasks";
 import { cleanRepoHosts } from "../lib/repo-hosts";
@@ -21,7 +21,21 @@ projectsRouter.get("/", async (c) => {
     where: status ? eq(projects.status, status) : undefined,
     orderBy: (p, { desc }) => [desc(p.createdAt)],
   });
-  return c.json(rows);
+  // Latest time entry per project, so the list can sort by most recently worked on.
+  const lastWorked = await db
+    .select({
+      projectId: timeEntries.projectId,
+      at: max(sql<Date>`coalesce(${timeEntries.startedAt}, ${timeEntries.createdAt})`),
+    })
+    .from(timeEntries)
+    .groupBy(timeEntries.projectId);
+  const byProject = new Map(lastWorked.map((r) => [r.projectId, r.at]));
+  return c.json(
+    rows.map((r) => {
+      const at = byProject.get(r.id);
+      return { ...r, lastWorkedAt: at ? new Date(at).toISOString() : null };
+    })
+  );
 });
 
 projectsRouter.post("/", async (c) => {

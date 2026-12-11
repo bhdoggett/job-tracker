@@ -6,6 +6,7 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { ProjectEditorModal } from "../components/ProjectEditorModal";
 import { clientLabel, rateLabel } from "../lib/projectLabel";
+import { relativeTime } from "../lib/relativeTime";
 import { useNavigate } from "react-router-dom";
 import styles from "./ProjectsPage.module.css";
 
@@ -13,7 +14,7 @@ export function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [showCreate, setShowCreate] = useState(false);
-  const [sortCol, setSortCol] = useState<"name" | "clientName" | "status" | "rateType" | "rate">("name");
+  const [sortCol, setSortCol] = useState<"name" | "clientName" | "status" | "rateType" | "rate" | "lastWorkedAt">("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const navigate = useNavigate();
 
@@ -25,7 +26,8 @@ export function ProjectsPage() {
 
   const toggleSort = (col: typeof sortCol) => {
     if (sortCol === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else { setSortCol(col); setSortDir("asc"); }
+    // Most recent first is the useful default for the last-worked column.
+    else { setSortCol(col); setSortDir(col === "lastWorkedAt" ? "desc" : "asc"); }
   };
 
   const arrow = (col: typeof sortCol) =>
@@ -40,6 +42,13 @@ export function ProjectsPage() {
     else if (sortCol === "status") { av = a.status; bv = b.status; }
     else if (sortCol === "rateType") { av = a.hasClient ? a.rateType : "￿"; bv = b.hasClient ? b.rateType : "￿"; }
     else if (sortCol === "rate") { av = a.hasClient ? parseFloat(a.rate) : -1; bv = b.hasClient ? parseFloat(b.rate) : -1; }
+    else if (sortCol === "lastWorkedAt") {
+      // Never-worked projects always sort last.
+      const at = a.lastWorkedAt ? Date.parse(a.lastWorkedAt) : null;
+      const bt = b.lastWorkedAt ? Date.parse(b.lastWorkedAt) : null;
+      if (at === null || bt === null) return at === bt ? 0 : at === null ? 1 : -1;
+      av = at; bv = bt;
+    }
     if (av < bv) return sortDir === "asc" ? -1 : 1;
     if (av > bv) return sortDir === "asc" ? 1 : -1;
     return 0;
@@ -65,6 +74,7 @@ export function ProjectsPage() {
             <th className={styles.sortable} onClick={() => toggleSort("status")}>Status{arrow("status")}</th>
             <th className={styles.sortable} onClick={() => toggleSort("rateType")}>Rate Type{arrow("rateType")}</th>
             <th className={styles.sortable} onClick={() => toggleSort("rate")}>Rate{arrow("rate")}</th>
+            <th className={styles.sortable} onClick={() => toggleSort("lastWorkedAt")}>Last Worked{arrow("lastWorkedAt")}</th>
           </tr>
         </thead>
         <tbody>
@@ -97,12 +107,18 @@ export function ProjectsPage() {
                   {p.hasClient ? (p.rateType === "hourly" ? "Hourly" : "Fixed") : "—"}
                 </td>
                 <td className={p.hasClient ? undefined : styles.muted}>{rateLabel(p)}</td>
+                <td
+                  className={p.lastWorkedAt ? undefined : styles.muted}
+                  title={p.lastWorkedAt ? new Date(p.lastWorkedAt).toLocaleString() : undefined}
+                >
+                  {p.lastWorkedAt ? relativeTime(p.lastWorkedAt) : "—"}
+                </td>
               </tr>
             );
           })}
           {projects.length === 0 && (
             <tr>
-              <td colSpan={5} className={styles.empty}>
+              <td colSpan={6} className={styles.empty}>
                 No projects yet.
               </td>
             </tr>
