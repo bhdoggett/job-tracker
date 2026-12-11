@@ -9,6 +9,7 @@ import { Button } from "./ui/Button";
 import { Badge } from "./ui/Badge";
 import { Input, Select, Textarea } from "./ui/Input";
 import { TaskAttribution } from "./TaskAttribution";
+import { NoTimeWarning } from "./NoTimeWarning";
 import styles from "./TaskModal.module.css";
 import { projectLabel } from "../lib/projectLabel";
 
@@ -20,7 +21,10 @@ interface Props {
   /** When adding, offer a project picker over these (otherwise `projectId` is used). */
   projects?: Project[];
   onClose: () => void;
-  /** Called with the created or updated task; the modal then closes. */
+  /**
+   * Called with the created or updated task. The modal then closes, except when a task was just
+   * marked done and is in no time entry: it stays open on the detail view with the warning.
+   */
   onSaved: (task: Task) => void;
   onDeleted: (task: Task) => void;
   /** Extra items for the detail view's meta row, e.g. a project link. */
@@ -39,20 +43,40 @@ const formFor = (t: Task | null, initialTitle = "") => ({
 });
 
 /** View a task (with its time logs), switch to Edit, save or delete; or add a new task. */
-export function TaskModal({ task, projectId = null, projects, onClose, onSaved, onDeleted, meta, actions, initialTitle }: Props) {
+export function TaskModal({ task: initialTask, projectId = null, projects, onClose, onSaved, onDeleted, meta, actions, initialTitle }: Props) {
+  // The task as last saved here, so the detail view shows a status changed in Edit.
+  const [task, setTask] = useState(initialTask);
   const [editingTaskMode, setEditingTaskMode] = useState(task === null);
-  const [taskForm, setTaskForm] = useState(() => formFor(task, initialTitle));
+  const [taskForm, setTaskForm] = useState(() => formFor(initialTask, initialTitle));
   const [newProjectId, setNewProjectId] = useState(projectId === null ? "" : String(projectId));
   const [taskTimeLogs, setTaskTimeLogs] = useState<TimeEntry[]>([]);
-  const [loadingTaskLogs, setLoadingTaskLogs] = useState(task !== null);
+  const [loadingTaskLogs, setLoadingTaskLogs] = useState(initialTask !== null);
   const [prs, setPrs] = useState<(PullRequestSummary & { linkKind: "work" | "origin" })[]>([]);
+
+  const loadTimeLogs = (taskId: number) => {
+    setLoadingTaskLogs(true);
+    return timeEntriesApi
+      .list({ taskId })
+      .then(setTaskTimeLogs)
+      .catch(() => setTaskTimeLogs([]))
+      .finally(() => setLoadingTaskLogs(false));
+  };
 
   useEffect(() => {
     if (!task) return;
-    setLoadingTaskLogs(true);
-    timeEntriesApi.list({ taskId: task.id }).then(setTaskTimeLogs).catch(() => setTaskTimeLogs([])).finally(() => setLoadingTaskLogs(false));
+    loadTimeLogs(task.id);
     pullRequestsApi.forTask(task.id).then(setPrs).catch(() => setPrs([]));
   }, [task?.id]);
+
+  const noTime = task !== null && task.status === "done" && task.projectId !== null && !loadingTaskLogs && taskTimeLogs.length === 0;
+
+  const handleAddedToEntry = async () => {
+    if (!task) return;
+    await loadTimeLogs(task.id);
+    const updated = { ...task, hasTime: true };
+    setTask(updated);
+    onSaved(updated);
+  };
 
   const unlink = async (prId: number) => {
     if (!task) return;
@@ -67,11 +91,13 @@ export function TaskModal({ task, projectId = null, projects, onClose, onSaved, 
         <ul className={styles.prList}>
           {prs.map((pr) => (
             <li key={pr.id} className={styles.prItem}>
+              {pr.linkKind === "origin" && (
+                <span className={styles.prKind} title="This task was spotted while working on this PR; the PR is not the task's work">
+                  Found in
+                </span>
+              )}
               <PrLink pr={pr} />
               <Badge value={pr.state} />
-              {pr.linkKind === "origin" && (
-                <span className={styles.prKind} title="This task was found while working on this PR">found in</span>
-              )}
               {editing && (
                 <button
                   type="button"
@@ -98,8 +124,15 @@ export function TaskModal({ task, projectId = null, projects, onClose, onSaved, 
   const handleSubmitTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (task) {
-      const updated = await tasksApi.update(task.id, { ...taskForm, dueDate: taskForm.dueDate || null });
+      const saved = await tasksApi.update(task.id, { ...taskForm, dueDate: taskForm.dueDate || null });
+      // PATCH returns the bare row; keep the list-only fields so table pills don't vanish.
+      const updated = { ...saved, prStates: task.prStates, hasTime: taskTimeLogs.length > 0 };
       onSaved(updated);
+      if (task.status !== "done" && updated.status === "done" && updated.projectId !== null && taskTimeLogs.length === 0) {
+        setTask(updated);
+        setEditingTaskMode(false);
+        return;
+      }
     } else {
       const created = await tasksApi.create({
         ...taskForm,
@@ -191,6 +224,9 @@ export function TaskModal({ task, projectId = null, projects, onClose, onSaved, 
           </div>
           {task.description && (
             <p className={styles.taskDescription}>{task.description}</p>
+          )}
+          {noTime && task.projectId !== null && (
+            <NoTimeWarning taskId={task.id} projectId={task.projectId} onAdded={handleAddedToEntry} />
           )}
           {actions && <div className={styles.actions}>{actions}</div>}
           {prList(false)}
