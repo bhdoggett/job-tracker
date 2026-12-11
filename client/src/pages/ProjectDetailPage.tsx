@@ -7,18 +7,15 @@ import { timeEntriesApi } from "../api/time-entries"; // used for listing entrie
 import { invoicesApi } from "../api/invoices";
 import { TasksTable } from "../components/TasksTable";
 import { TaskModal } from "../components/TaskModal";
-import { RepoListField, type RepoLinks } from "../components/RepoListField";
 import { LinkedRepos } from "../components/LinkedRepos";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
-import { Modal } from "../components/ui/Modal";
-import { Input, Select, Textarea } from "../components/ui/Input";
 import { useTabParam } from "../lib/useTabParam";
 import { LogTimeModal } from "../components/LogTimeModal";
 import { RichTextEditor } from "../components/RichTextEditor";
 import { DocsList } from "../components/DocsList";
 import { ProjectInvoicesTab } from "../components/ProjectInvoicesTab";
-import { BillingFields } from "../components/BillingFields";
+import { ProjectEditorModal } from "../components/ProjectEditorModal";
 import { clientLabel, rateLabel } from "../lib/projectLabel";
 import { splitByBilling } from "../lib/billing";
 import styles from "./ProjectDetailPage.module.css";
@@ -40,8 +37,6 @@ export function ProjectDetailPage() {
   const [notesOpen, setNotesOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [showEditProject, setShowEditProject] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", hasClient: true, clientName: "", description: "", status: "active" as Project["status"], rateType: "hourly" as Project["rateType"], rate: "", startDate: "", autoInvoiceEnabled: false, autoInvoiceFrequencyDays: "14" });
-  const [repoLinks, setRepoLinks] = useState<RepoLinks>({ repos: [], repoPaths: {}, repoHosts: {} });
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [taskModal, setTaskModal] = useState<{ task: Task | null } | null>(null);
   const [showEntryForm, setShowEntryForm] = useState(false);
@@ -52,27 +47,11 @@ export function ProjectDetailPage() {
     projectsApi.get(projectId).then((p) => {
       setProject(p);
       setNotes(p.notes ?? "");
-      setEditForm({ name: p.name, hasClient: p.hasClient, clientName: p.clientName, description: p.description ?? "", status: p.status, rateType: p.rateType, rate: p.hasClient ? p.rate : "", startDate: p.startDate, autoInvoiceEnabled: p.autoInvoiceEnabled, autoInvoiceFrequencyDays: String(p.autoInvoiceFrequencyDays) });
-      setRepoLinks({ repos: p.repos, repoPaths: p.repoPaths ?? {}, repoHosts: p.repoHosts ?? {} });
     }).catch(console.error);
     tasksApi.list({ projectId }).then(setTasks).catch(console.error);
     timeEntriesApi.list({ projectId }).then(setEntries).catch(console.error);
     invoicesApi.list({ projectId }).then(setInvoices).catch(console.error);
   }, [projectId]);
-
-  const handleEditProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const updated = await projectsApi.update(projectId, {
-      ...editForm,
-      autoInvoiceFrequencyDays: parseInt(editForm.autoInvoiceFrequencyDays || "14", 10),
-      repos: repoLinks.repos,
-      repoPaths: repoLinks.repoPaths,
-      repoHosts: repoLinks.repoHosts,
-    });
-    setProject(updated);
-    setRepoLinks({ repos: updated.repos, repoPaths: updated.repoPaths ?? {}, repoHosts: updated.repoHosts ?? {} });
-    setShowEditProject(false);
-  };
 
   const handleDeleteProject = async () => {
     if (!confirm(`Delete "${project?.name}"? This cannot be undone.`)) return;
@@ -272,51 +251,19 @@ export function ProjectDetailPage() {
       )}
 
       {showEditProject && (
-        <Modal title="Edit Project" onClose={() => {
-          setShowEditProject(false);
-          setDeleteError(null);
-          // Drop unsaved repo changes.
-          setRepoLinks({ repos: project.repos, repoPaths: project.repoPaths ?? {}, repoHosts: project.repoHosts ?? {} });
-        }}>
-          <form onSubmit={handleEditProject}>
-            <Input
-              label="Project Name"
-              value={editForm.name}
-              onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-              required
-            />
-            <Textarea
-              label="Description"
-              value={editForm.description}
-              onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
-            />
-            <RepoListField projectId={projectId} value={repoLinks} onChange={setRepoLinks} />
-            <Select
-              label="Status"
-              value={editForm.status}
-              onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value as Project["status"] }))}
-            >
-              <option value="active">Active</option>
-              <option value="completed">Completed</option>
-              <option value="archived">Archived</option>
-            </Select>
-            <Input
-              label="Start Date"
-              type="date"
-              value={editForm.startDate}
-              onChange={(e) => setEditForm((f) => ({ ...f, startDate: e.target.value }))}
-              required
-            />
-            <BillingFields value={editForm} onChange={(billing) => setEditForm((f) => ({ ...f, ...billing }))} />
-            {deleteError && (
-              <p style={{ color: "var(--color-danger, #e53e3e)", fontSize: "0.8rem", margin: "0.5rem 0" }}>{deleteError}</p>
-            )}
-            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
-              <Button type="submit">Save Changes</Button>
-              <Button type="button" onClick={handleDeleteProject}>Delete Project</Button>
-            </div>
-          </form>
-        </Modal>
+        <ProjectEditorModal
+          project={project}
+          onClose={() => {
+            setShowEditProject(false);
+            setDeleteError(null);
+          }}
+          onSaved={(updated) => {
+            setProject(updated);
+            setShowEditProject(false);
+          }}
+          onDelete={handleDeleteProject}
+          deleteError={deleteError}
+        />
       )}
 
       {showEntryForm && (

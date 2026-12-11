@@ -14,8 +14,8 @@ export interface RepoLinks {
 }
 
 interface Props {
-  /** The project being edited, so its own existing links don't count as conflicts. */
-  projectId: number;
+  /** The project being edited, so its own existing links don't count as conflicts. Leave out for a new project. */
+  projectId?: number;
   value: RepoLinks;
   onChange: (value: RepoLinks) => void;
 }
