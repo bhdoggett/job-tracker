@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PullRequestSummary, Task, TaskWithProject } from "@job-tracker/shared";
 import { tasksApi } from "../../api/tasks";
 import { pullRequestsApi } from "../../api/pull-requests";
@@ -69,6 +69,102 @@ function LinkExisting({ pr, onLinked }: { pr: PullRequestSummary; onLinked: () =
   );
 }
 
+type PrSort = "updated" | "repo";
+
+const SORT_OPTIONS: { value: PrSort; label: string }[] = [
+  { value: "updated", label: "Recently updated" },
+  { value: "repo", label: "Repo" },
+];
+
+const SORT_KEY = "jobz.today.prSort";
+
+/** The saved sort, or the default. localStorage can be missing (tests) or blocked. */
+function loadSort(): PrSort {
+  try {
+    const saved = globalThis.localStorage?.getItem(SORT_KEY);
+    return saved === "repo" ? "repo" : "updated";
+  } catch {
+    return "updated";
+  }
+}
+
+function saveSort(sort: PrSort) {
+  try {
+    globalThis.localStorage?.setItem(SORT_KEY, sort);
+  } catch {
+    // Not saved; the choice still applies until the page reloads.
+  }
+}
+
+/**
+ * PRs arrive most recently updated first. Sorting by repo uses the name shown on each row
+ * and keeps that order inside each repo.
+ */
+function sortPrs(prs: PullRequestSummary[], sort: PrSort): PullRequestSummary[] {
+  if (sort === "updated") return prs;
+  const name = (pr: PullRequestSummary) => pr.repo.split("/")[1] ?? pr.repo;
+  return [...prs].sort((a, b) => name(a).localeCompare(name(b)));
+}
+
+function SortMenu({ value, onChange }: { value: PrSort; onChange: (sort: PrSort) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className={styles.sortMenu} ref={ref}>
+      <button
+        type="button"
+        className={styles.menuButton}
+        aria-label="Sort pull requests"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        …
+      </button>
+      {open && (
+        <div className={styles.menu} role="menu" aria-label="Sort by">
+          <p className={styles.menuLabel}>Sort by</p>
+          {SORT_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={value === o.value}
+              className={styles.menuItem}
+              onClick={() => {
+                onChange(o.value);
+                setOpen(false);
+              }}
+            >
+              <span className={styles.check} aria-hidden="true">
+                {value === o.value ? "✓" : ""}
+              </span>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** PRs no task covers yet, and open tasks whose PRs all merged. Hidden when there are none. */
 export function PrCard({ unlinkedPrs, mergedOpenTasks, onChanged }: Props) {
   const [adding, setAdding] = useState<PullRequestSummary | null>(null);
@@ -76,6 +172,7 @@ export function PrCard({ unlinkedPrs, mergedOpenTasks, onChanged }: Props) {
   const [error, setError] = useState<string | null>(null);
   // A task just marked done that is in no time entry: shown in its modal with the warning.
   const [noTimeTask, setNoTimeTask] = useState<Task | null>(null);
+  const [sort, setSort] = useState<PrSort>(loadSort);
 
   if (unlinkedPrs.length === 0 && mergedOpenTasks.length === 0 && !noTimeTask) return null;
 
@@ -107,9 +204,20 @@ export function PrCard({ unlinkedPrs, mergedOpenTasks, onChanged }: Props) {
 
   return (
     <section className={styles.card} aria-label="Pull requests">
-      <h2 className={styles.title}>Pull requests</h2>
+      <div className={styles.header}>
+        <h2 className={styles.title}>Pull requests</h2>
+        {unlinkedPrs.length > 1 && (
+          <SortMenu
+            value={sort}
+            onChange={(next) => {
+              setSort(next);
+              saveSort(next);
+            }}
+          />
+        )}
+      </div>
 
-      {unlinkedPrs.map((pr) => (
+      {sortPrs(unlinkedPrs, sort).map((pr) => (
         <div key={pr.id} className={styles.row}>
           <div className={styles.main}>
             <PrLink pr={pr} />

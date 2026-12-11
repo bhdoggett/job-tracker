@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PullRequestSummary, Task, TaskWithProject } from "@job-tracker/shared";
@@ -101,5 +101,54 @@ describe("PrCard", () => {
     expect(onChanged).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "×" }));
     expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  describe("sorting", () => {
+    const prs: PullRequestSummary[] = [
+      { ...pr, id: 21, repo: "acme/web", number: 3, title: "Newest web" },
+      { ...pr, id: 22, repo: "acme/api", number: 8, title: "Middle api" },
+      { ...pr, id: 23, repo: "acme/web", number: 1, title: "Oldest web" },
+    ];
+    const order = () =>
+      screen.getAllByRole("link").map((a) => a.textContent?.replace(/\s+/g, " ").trim());
+
+    // Node 26 leaves localStorage undefined under jsdom, so give each test a fresh in-memory one.
+    beforeEach(() => {
+      const store = new Map<string, string>();
+      vi.stubGlobal("localStorage", {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+        clear: () => store.clear(),
+      });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("keeps the most recently updated order by default", () => {
+      setup({ unlinkedPrs: prs, mergedOpenTasks: [] });
+      expect(order()).toEqual(["web #3 Newest web", "api #8 Middle api", "web #1 Oldest web"]);
+    });
+
+    it("sorts by repo from the menu next to the title, and remembers it", async () => {
+      const { unmount } = setup({ unlinkedPrs: prs, mergedOpenTasks: [] });
+      await userEvent.click(screen.getByRole("button", { name: "Sort pull requests" }));
+      await userEvent.click(screen.getByRole("menuitemradio", { name: "Repo" }));
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(order()).toEqual(["api #8 Middle api", "web #3 Newest web", "web #1 Oldest web"]);
+
+      unmount();
+      setup({ unlinkedPrs: prs, mergedOpenTasks: [] });
+      expect(order()).toEqual(["api #8 Middle api", "web #3 Newest web", "web #1 Oldest web"]);
+      await userEvent.click(screen.getByRole("button", { name: "Sort pull requests" }));
+      expect(screen.getByRole("menuitemradio", { name: "Repo" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("closes the menu on Escape", async () => {
+      setup({ unlinkedPrs: prs, mergedOpenTasks: [] });
+      await userEvent.click(screen.getByRole("button", { name: "Sort pull requests" }));
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
   });
 });
