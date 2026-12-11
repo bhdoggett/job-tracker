@@ -52,6 +52,9 @@ export function TasksTable({ tasks, onRowClick, onDelete, showProject, getProjec
               {t.prStates.includes("open") ? "PR open" : "PR merged"}
             </span>
           )}
+          {t.status === "done" && t.hasTime === false && (
+            <span className={styles.noTime} title="Done but not in any time entry">No time</span>
+          )}
           <TaskAttribution task={t} compact />
         </span>
       </td>

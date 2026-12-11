@@ -43,6 +43,8 @@ export interface Task {
   mergePromptDismissedAt: string | null;
   /** States of linked PRs (GET /api/tasks only). */
   prStates?: PrState[];
+  /** Whether the task is in any time entry (GET /api/tasks only). */
+  hasTime?: boolean;
   createdAt: string;
   updatedAt: string;
 }

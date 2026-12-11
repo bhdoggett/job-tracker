@@ -16,6 +16,9 @@ export const timeEntriesApi = {
     api.post<TimeEntry>("/api/time-entries", data),
   update: (id: number, data: Partial<TimeEntry>) =>
     api.patch<TimeEntry>(`/api/time-entries/${id}`, data),
+  /** Adds one task to an entry without changing its hours or other tasks. */
+  addTask: (id: number, taskId: number) =>
+    api.post<{ success: boolean }>(`/api/time-entries/${id}/tasks`, { taskId }),
   delete: (id: number) =>
     api.delete<{ success: boolean }>(`/api/time-entries/${id}`),
 };

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { PullRequestSummary, Task, TaskWithProject } from "@job-tracker/shared";
 import { tasksApi } from "../../api/tasks";
 import { pullRequestsApi } from "../../api/pull-requests";
+import { timeEntriesApi } from "../../api/time-entries";
 import { Badge } from "../ui/Badge";
 import { TaskModal } from "../TaskModal";
 import { TaskCombobox } from "./TaskCombobox";
@@ -73,13 +74,31 @@ export function PrCard({ unlinkedPrs, mergedOpenTasks, onChanged }: Props) {
   const [adding, setAdding] = useState<PullRequestSummary | null>(null);
   const [linking, setLinking] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A task just marked done that is in no time entry: shown in its modal with the warning.
+  const [noTimeTask, setNoTimeTask] = useState<Task | null>(null);
 
-  if (unlinkedPrs.length === 0 && mergedOpenTasks.length === 0) return null;
+  if (unlinkedPrs.length === 0 && mergedOpenTasks.length === 0 && !noTimeTask) return null;
 
   const act = async (fn: () => Promise<unknown>) => {
     setError(null);
     try {
       await fn();
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    }
+  };
+
+  const markDone = async (taskId: number) => {
+    setError(null);
+    try {
+      const done = await tasksApi.update(taskId, { status: "done" });
+      const logs = done.projectId === null ? [] : await timeEntriesApi.list({ taskId });
+      if (done.projectId !== null && logs.length === 0) {
+        // Refresh once the modal closes, so the card doesn't unmount it.
+        setNoTimeTask(done);
+        return;
+      }
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -129,7 +148,7 @@ export function PrCard({ unlinkedPrs, mergedOpenTasks, onChanged }: Props) {
             </span>
           </div>
           <div className={styles.actions}>
-            <button type="button" className={styles.primary} onClick={() => act(() => tasksApi.update(t.id, { status: "done" }))}>
+            <button type="button" className={styles.primary} onClick={() => markDone(t.id)}>
               Mark done
             </button>
             <button type="button" className={styles.secondary} onClick={() => act(() => tasksApi.keepOpen(t.id))}>
@@ -152,6 +171,18 @@ export function PrCard({ unlinkedPrs, mergedOpenTasks, onChanged }: Props) {
           initialTitle={adding.title}
           onClose={() => setAdding(null)}
           onSaved={(created) => act(() => pullRequestsApi.link(adding.id, created.id))}
+          onDeleted={() => {}}
+        />
+      )}
+
+      {noTimeTask && (
+        <TaskModal
+          task={noTimeTask}
+          onClose={() => {
+            setNoTimeTask(null);
+            onChanged();
+          }}
+          onSaved={() => {}}
           onDeleted={() => {}}
         />
       )}

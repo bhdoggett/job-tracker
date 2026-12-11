@@ -78,4 +78,17 @@ describe("TasksTable", () => {
     );
     expect(openTitles()).toEqual(["All mergedPR merged", "Has open PRPR open", "No PR"]);
   });
+
+  it("flags done tasks that are in no time entry", async () => {
+    const list = [
+      { ...task("Unlogged done", "done"), hasTime: false },
+      { ...task("Logged done", "done"), hasTime: true },
+      { ...task("Open, no time", "todo"), hasTime: false },
+    ];
+    render(<TasksTable tasks={list} onRowClick={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: /Done \(2\)/ }));
+    const flagged = screen.getAllByText("No time");
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0].closest("tr")).toHaveTextContent("Unlogged done");
+  });
 });

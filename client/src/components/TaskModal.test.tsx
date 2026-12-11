@@ -8,7 +8,7 @@ import { timeEntriesApi } from "../api/time-entries";
 import { pullRequestsApi } from "../api/pull-requests";
 
 vi.mock("../api/tasks", () => ({ tasksApi: { create: vi.fn(), update: vi.fn(), delete: vi.fn() } }));
-vi.mock("../api/time-entries", () => ({ timeEntriesApi: { list: vi.fn() } }));
+vi.mock("../api/time-entries", () => ({ timeEntriesApi: { list: vi.fn(), addTask: vi.fn() } }));
 vi.mock("../api/pull-requests", () => ({ pullRequestsApi: { forTask: vi.fn(), link: vi.fn(), unlink: vi.fn(), dismiss: vi.fn() } }));
 
 const task = {
@@ -41,7 +41,7 @@ describe("TaskModal", () => {
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
   });
 
-  it("edits status and saves, then closes", async () => {
+  it("edits status and saves", async () => {
     const updated = { ...task, status: "done" } as Task;
     vi.mocked(tasksApi.update).mockResolvedValue(updated);
     const { onSaved, onClose } = setup();
@@ -51,8 +51,9 @@ describe("TaskModal", () => {
     expect(tasksApi.update).toHaveBeenCalledWith(4, {
       title: "Old", description: "desc", status: "done", dueDate: "2026-12-10",
     });
-    expect(onSaved).toHaveBeenCalledWith(updated);
-    expect(onClose).toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalledWith({ ...updated, prStates: undefined, hasTime: false });
+    // Done with no time: the modal stays open on the warning (see below).
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("deletes after confirming", async () => {
@@ -75,7 +76,7 @@ describe("TaskModal", () => {
     expect(tasksApi.create).toHaveBeenCalledWith(expect.objectContaining({ title: "New", projectId: 3 }));
   });
 
-  it("lists linked PRs, marks 'found in' links, and unlinks in Edit mode", async () => {
+  it("lists linked PRs, marks 'Found in' links, and unlinks in Edit mode", async () => {
     const base = { host: "bitbucket" as const, repo: "theotech/spfio-core", url: "https://bb/pr", authorIsMe: true, approvedByMe: false, sourceBranch: null, closedAt: null, updatedAt: "", projectId: 3, projectName: "Spfio" };
     vi.mocked(pullRequestsApi.forTask).mockResolvedValue([
       { ...base, id: 21, number: 1544, title: "share saveDoc", state: "merged", linkKind: "origin" },
@@ -84,7 +85,7 @@ describe("TaskModal", () => {
     vi.mocked(pullRequestsApi.unlink).mockResolvedValue({ success: true });
     setup();
     expect(await screen.findByRole("link", { name: /spfio-core #1544 share saveDoc/ })).toHaveAttribute("href", "https://bb/pr");
-    expect(screen.getByText("found in")).toBeInTheDocument();
+    expect(screen.getByText("Found in")).toBeInTheDocument();
     expect(screen.getByText("merged")).toBeInTheDocument();
     expect(pullRequestsApi.forTask).toHaveBeenCalledWith(4);
 
@@ -97,5 +98,50 @@ describe("TaskModal", () => {
   it("starts a new task with the given title", () => {
     setup({ task: null, initialTitle: "From PR" });
     expect(screen.getByLabelText("Title")).toHaveValue("From PR");
+  });
+
+  it("stays open with a warning when a task with no time is marked done, and adds it to an entry", async () => {
+    vi.mocked(tasksApi.update).mockResolvedValue({ ...task, status: "done" });
+    vi.mocked(timeEntriesApi.addTask).mockResolvedValue({ success: true });
+    const { onClose, onSaved } = setup();
+    await waitFor(() => expect(timeEntriesApi.list).toHaveBeenCalledWith({ taskId: 4 }));
+
+    // Project entries for the picker; the task's own list is still empty.
+    vi.mocked(timeEntriesApi.list).mockImplementation(async (params) =>
+      params?.projectId === 3
+        ? ([
+            { id: 50, projectId: 3, startedAt: "2026-12-05T00:00:00.000Z", durationMin: 120, notes: "Program tab", createdAt: "" },
+            { id: 49, projectId: 3, startedAt: "2026-12-04T00:00:00.000Z", durationMin: 60, notes: "review", createdAt: "" },
+          ] as never)
+        : []
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ status: "done", hasTime: false }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await screen.findByText("This task is done but isn't in any time entry.")).toBeInTheDocument();
+    expect(timeEntriesApi.list).toHaveBeenCalledWith({ projectId: 3 });
+
+    await userEvent.selectOptions(await screen.findByLabelText("Time entry"), "49");
+    vi.mocked(timeEntriesApi.list).mockResolvedValue([{ id: 49, startedAt: "2026-12-04T00:00:00.000Z", durationMin: 60, notes: "review" } as never]);
+    await userEvent.click(screen.getByRole("button", { name: "Add to entry" }));
+
+    expect(timeEntriesApi.addTask).toHaveBeenCalledWith(49, 4);
+    expect(await screen.findByText("review")).toBeInTheDocument();
+    expect(screen.queryByText("This task is done but isn't in any time entry.")).not.toBeInTheDocument();
+    expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ hasTime: true }));
+  });
+
+  it("closes as before when the task marked done already has time", async () => {
+    vi.mocked(timeEntriesApi.list).mockResolvedValue([{ id: 1, startedAt: null, durationMin: 30, notes: "x" } as never]);
+    vi.mocked(tasksApi.update).mockResolvedValue({ ...task, status: "done" });
+    const { onClose } = setup();
+    expect(await screen.findByText("x")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(onClose).toHaveBeenCalled();
   });
 });
