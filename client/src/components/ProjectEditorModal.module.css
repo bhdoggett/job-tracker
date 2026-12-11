@@ -1,0 +1,11 @@
+.error {
+  color: var(--color-danger);
+  font-size: 0.8rem;
+  margin: 0.5rem 0;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
