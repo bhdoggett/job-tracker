@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { db } from "../db/client";
 import { invoiceTimeEntries, timeEntries, timeEntryTasks } from "../db/schema/index";
 import { eq, and, gte, lte, inArray } from "drizzle-orm";
+import { addTaskToEntry } from "../lib/task-time";
 
 export const timeEntriesRouter = new Hono();
 
@@ -116,6 +117,19 @@ timeEntriesRouter.patch("/:id", async (c) => {
     );
   }
   return c.json({ ...row, taskIds });
+});
+
+/** Adds one task to an entry, leaving its hours and other tasks alone. */
+timeEntriesRouter.post("/:id/tasks", async (c) => {
+  const id = parseInt(c.req.param("id"), 10);
+  const body = await c.req.json();
+  const taskId = Number(body.taskId);
+  if (!Number.isInteger(taskId)) return c.json({ error: "taskId is required" }, 400);
+  const result = await addTaskToEntry(db, id, taskId);
+  if (result === "entry-not-found") return c.json({ error: "Time entry not found" }, 404);
+  if (result === "task-not-found") return c.json({ error: "Task not found" }, 404);
+  if (result === "other-project") return c.json({ error: "Task belongs to another project" }, 400);
+  return c.json({ success: true });
 });
 
 timeEntriesRouter.delete("/:id", async (c) => {

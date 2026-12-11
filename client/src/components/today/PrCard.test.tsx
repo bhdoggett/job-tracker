@@ -80,6 +80,7 @@ describe("PrCard", () => {
   });
 
   it("offers Mark done and Keep open for a task whose PRs merged", async () => {
+    vi.mocked(timeEntriesApi.list).mockResolvedValue([{ id: 1, durationMin: 60 } as never]);
     vi.mocked(tasksApi.update).mockResolvedValue(task(5, "Ship save doc", { status: "done" }));
     vi.mocked(tasksApi.keepOpen).mockResolvedValue(task(5, "Ship save doc"));
     const { onChanged } = setup();
@@ -89,5 +90,16 @@ describe("PrCard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Keep open" }));
     expect(tasksApi.keepOpen).toHaveBeenCalledWith(5);
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
+  });
+
+  it("opens the task with the no-time warning when a task marked done is in no time entry", async () => {
+    vi.mocked(tasksApi.update).mockResolvedValue(task(5, "Ship save doc", { status: "done" }));
+    const { onChanged } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Mark done" }));
+    expect(await screen.findByRole("dialog", { name: "Ship save doc" })).toBeInTheDocument();
+    expect(await screen.findByText("This task is done but isn't in any time entry.")).toBeInTheDocument();
+    expect(onChanged).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "×" }));
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 });

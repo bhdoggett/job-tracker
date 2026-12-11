@@ -4,6 +4,7 @@ import { tasks } from "../db/schema/index";
 import { eq, and, isNull } from "drizzle-orm";
 import { parseId, rowOrNotFound } from "../utils/route-helpers";
 import { prStatesByTask } from "../lib/pr-queries";
+import { taskIdsWithTime } from "../lib/task-time";
 
 export const tasksRouter = new Hono();
 
@@ -26,8 +27,8 @@ tasksRouter.get("/", async (c) => {
     where: conditions.length > 0 ? and(...conditions) : undefined,
     orderBy: (t, { asc }) => [asc(t.createdAt)],
   });
-  const prStates = await prStatesByTask(db);
-  return c.json(rows.map((t) => ({ ...t, prStates: prStates.get(t.id) ?? [] })));
+  const [prStates, withTime] = await Promise.all([prStatesByTask(db), taskIdsWithTime(db)]);
+  return c.json(rows.map((t) => ({ ...t, prStates: prStates.get(t.id) ?? [], hasTime: withTime.has(t.id) })));
 });
 
 tasksRouter.post("/", async (c) => {

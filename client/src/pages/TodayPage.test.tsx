@@ -208,13 +208,13 @@ describe("TodayPage", () => {
   it("edits a task from its popup and refreshes", async () => {
     const t = task("Security review", { dueDate: "2026-12-04" });
     vi.mocked(todayApi.get).mockResolvedValue(response({ due: { overdue: [], today: [t], thisWeek: [] } }));
-    vi.mocked(tasksApi.update).mockResolvedValue({ ...t, status: "done" });
+    vi.mocked(tasksApi.update).mockResolvedValue({ ...t, status: "in_progress" });
     renderPage();
     await userEvent.click(await screen.findByText("Security review"));
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
-    await userEvent.selectOptions(screen.getByDisplayValue("To Do"), "done");
+    await userEvent.selectOptions(screen.getByDisplayValue("To Do"), "in_progress");
     await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
-    expect(tasksApi.update).toHaveBeenCalledWith(t.id, expect.objectContaining({ status: "done" }));
+    expect(tasksApi.update).toHaveBeenCalledWith(t.id, expect.objectContaining({ status: "in_progress" }));
     await waitFor(() => expect(todayApi.get).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
