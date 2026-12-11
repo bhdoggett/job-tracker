@@ -24,6 +24,8 @@ export interface Project {
   repoPaths: Record<string, string>;
   /** Host of each linked repo; repos missing here have an unknown host. */
   repoHosts: Record<string, GitHost>;
+  /** Start of the latest time entry. Only set by the project list endpoint; null when no time is logged. */
+  lastWorkedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
