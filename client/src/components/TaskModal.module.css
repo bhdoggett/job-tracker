@@ -42,7 +42,12 @@
   font-size: 0.875rem;
   color: var(--color-text-muted);
   margin: 0;
-  white-space: pre-wrap;
+}
+
+.fieldHint {
+  margin: -0.5rem 0 0.75rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
 }
 
 .actions {
