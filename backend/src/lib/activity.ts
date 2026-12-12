@@ -6,6 +6,7 @@ import { pullRequests, taskPullRequests } from "../db/schema/index";
 import type { HostClients } from "./hosts/index";
 import type { HostCommit, HostPr } from "./hosts/types";
 import { reposByHost } from "./pr-sync";
+import { activeRepoIndex, type ProjectRef } from "./pr-queries";
 
 type Db = PostgresJsDatabase<typeof schema>;
 type ActivityPr = HostPr & { id: number; taskIds: number[] };
@@ -21,11 +22,26 @@ export function localDayBounds(date: string): { from: Date; to: Date } {
 }
 
 /** Turns a day's commits and the synced PRs into activity items, oldest first. */
-export function buildActivity(input: { commits: HostCommit[]; prs: ActivityPr[]; date: string }): ActivityItem[] {
+export function buildActivity(input: {
+  commits: HostCommit[];
+  prs: ActivityPr[];
+  date: string;
+  /** repo -> the project that links it; items for other repos get no project. */
+  projects?: Map<string, ProjectRef>;
+}): ActivityItem[] {
   const { from, to } = localDayBounds(input.date);
   const inDay = (d: Date | null) => d !== null && d >= from && d < to;
   const items: (ActivityItem & { atMs: number })[] = [];
-  const push = (item: Omit<ActivityItem, "at">, at: Date) => items.push({ ...item, at: at.toISOString(), atMs: at.getTime() });
+  const push = (item: Omit<ActivityItem, "at" | "projectId" | "projectName">, at: Date) => {
+    const project = input.projects?.get(item.repo);
+    items.push({
+      ...item,
+      projectId: project?.id ?? null,
+      projectName: project?.name ?? null,
+      at: at.toISOString(),
+      atMs: at.getTime(),
+    });
+  };
 
   for (const c of input.commits) {
     if (!inDay(c.at)) continue;
@@ -135,6 +151,7 @@ export async function loadActivity(db: Db, clients: HostClients, date: string, n
     })
   );
 
-  return { date, items: buildActivity({ commits, prs, date }), unavailable };
+  const projectIndex = await activeRepoIndex(db);
+  return { date, items: buildActivity({ commits, prs, date, projects: projectIndex }), unavailable };
 }
 

@@ -107,7 +107,7 @@ describe("LogTimePanel", () => {
 describe("LogTimePanel activity", () => {
   const activity = (title: string, taskIds: number[] = []) => ({
     kind: "commit" as const, host: "bitbucket" as const, repo: "theotech/spfio-core", title, url: "u",
-    at: "2026-12-03T15:00:00Z", branch: null, pullRequestId: null, taskIds,
+    at: "2026-12-03T15:00:00Z", branch: null, pullRequestId: null, taskIds, projectId: 3, projectName: "Spfio",
   });
 
   beforeEach(() => {
@@ -125,10 +125,10 @@ describe("LogTimePanel activity", () => {
 
   it("appends a clicked item to Notes once", async () => {
     setup();
-    await userEvent.click(await screen.findByRole("button", { name: "commit · fix: thing" }));
-    await userEvent.click(screen.getByRole("button", { name: "commit · fix: thing" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Commit fix: thing/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Commit fix: thing/ }));
     expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("fix: thing");
-    await userEvent.click(screen.getByRole("button", { name: "commit · other job" }));
+    await userEvent.click(screen.getByRole("button", { name: /Commit other job/ }));
     expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("fix: thing; other job");
     expect(screen.getByRole("combobox", { name: "Task" })).toHaveValue("");
   });
@@ -136,7 +136,7 @@ describe("LogTimePanel activity", () => {
   it("picks the item's task when it is one of the project's tasks", async () => {
     setup();
     await waitFor(() => expect(tasksApi.list).toHaveBeenCalled());
-    await userEvent.click(await screen.findByRole("button", { name: "commit · docs: guide" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Commit docs: guide/ }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Task" })).toHaveValue("Write docs"));
   });
 });
