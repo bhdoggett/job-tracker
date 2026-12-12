@@ -7,10 +7,10 @@ import { selectMergedOpenTasks, selectUnlinkedPrs } from "./pr-today";
 
 type Db = PostgresJsDatabase<typeof schema>;
 type PrRow = typeof pullRequests.$inferSelect;
-type ProjectRef = { id: number; name: string };
+export type ProjectRef = { id: number; name: string };
 
 /** repo -> the active project that links it (lowest id wins). */
-async function activeRepoIndex(db: Db): Promise<Map<string, ProjectRef>> {
+export async function activeRepoIndex(db: Db): Promise<Map<string, ProjectRef>> {
   const index = new Map<string, ProjectRef>();
   const rows = await db.select().from(projects).where(eq(projects.status, "active")).orderBy(asc(projects.id));
   for (const p of rows) for (const repo of p.repos) if (!index.has(repo)) index.set(repo, { id: p.id, name: p.name });

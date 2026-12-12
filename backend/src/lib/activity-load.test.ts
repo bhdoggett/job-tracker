@@ -40,6 +40,14 @@ describe("loadActivity", () => {
     expect(r.items.map((i) => i.title)).toEqual(["feat: x"]);
   });
 
+  it("tags each item with the project that links its repo", async () => {
+    // Another day, so the commit cache from the test above doesn't answer.
+    const day = localDayBounds("2026-12-02").from;
+    const gh = client("github", [{ host: "github", repo: "bhdoggett/job-tracker", sha: "1", message: "feat: x", url: "u", at: new Date(day.getTime() + 3_600_000), branch: null }]);
+    const r = await loadActivity(ctx.db, { github: gh, bitbucket: client("bitbucket", []) }, "2026-12-02", NOW);
+    expect(r.items[0]).toMatchObject({ projectName: "P", projectId: expect.any(Number) });
+  });
+
   it("caches a repo's commits for the day", async () => {
     const gh = client("github", []);
     await loadActivity(ctx.db, { github: gh }, "2026-12-01", NOW);

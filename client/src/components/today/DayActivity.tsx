@@ -4,18 +4,23 @@ import { activityApi, type ActivityResponse } from "../../api/activity";
 import { HOST_LABELS } from "../../lib/hostLabel";
 import styles from "./DayActivity.module.css";
 
-/** "commit · fix: thing", "opened #44 Column scroll", "merged #44 …", "approved #12 …" */
-function describe(item: ActivityItem): string {
-  switch (item.kind) {
-    case "commit":
-      return `commit · ${item.title}`;
-    case "pr_opened":
-      return `opened ${item.title}`;
-    case "pr_merged":
-      return `merged ${item.title}`;
-    case "approved":
-      return `approved ${item.title}`;
-  }
+const KIND_LABELS: Record<ActivityItem["kind"], string> = {
+  commit: "Commit",
+  pr_opened: "Opened",
+  pr_merged: "Merged",
+  approved: "Approved",
+};
+
+const KIND_CLASSES: Record<ActivityItem["kind"], string> = {
+  commit: styles.commit,
+  pr_opened: styles.opened,
+  pr_merged: styles.merged,
+  approved: styles.approved,
+};
+
+/** "9:42 AM" in the user's locale and time zone. */
+function timeOf(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
 interface Props {
@@ -24,10 +29,12 @@ interface Props {
   onPick: (item: ActivityItem) => void;
 }
 
-/** The user's commits and PR events for a day, grouped by repo; click one to use it. */
+/** The user's commits and PR events for a day, as a timeline; click one to use it. */
 export function DayActivity({ date, onPick }: Props) {
   const [data, setData] = useState<ActivityResponse | null>(null);
   const [failed, setFailed] = useState(false);
+  /** The picked project pill; null shows every project. */
+  const [projectId, setProjectId] = useState<number | null>(null);
 
   useEffect(() => {
     let stale = false;
@@ -42,38 +49,79 @@ export function DayActivity({ date, onPick }: Props) {
     };
   }, [date]);
 
-  const groups = new Map<string, ActivityItem[]>();
-  for (const item of data?.items ?? []) {
-    const name = item.repo.split("/")[1];
-    groups.set(name, [...(groups.get(name) ?? []), item]);
+  const allItems = [...(data?.items ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+
+  // One pill per project with activity this day, A to Z.
+  const projects = new Map<number, string>();
+  for (const item of allItems) {
+    if (item.projectId !== null) projects.set(item.projectId, item.projectName ?? "Project");
   }
+  const pills = [...projects.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  // A pick with nothing on this day (e.g. after changing day) shows everything.
+  const activeProject = projectId !== null && projects.has(projectId) ? projectId : null;
+  const items = activeProject === null ? allItems : allItems.filter((i) => i.projectId === activeProject);
 
   return (
     <div className={styles.wrap}>
-      <h3 className={styles.title}>Your activity</h3>
+      <div className={styles.header}>
+        <h3 className={styles.title} id={`activity-${date}`}>
+          Your activity
+        </h3>
+        {pills.length > 1 && (
+          <div className={styles.pills} role="group" aria-label="Filter by project">
+            <button
+              type="button"
+              className={styles.pill}
+              aria-pressed={activeProject === null}
+              onClick={() => setProjectId(null)}
+            >
+              All
+            </button>
+            {pills.map(([id, name]) => (
+              <button
+                key={id}
+                type="button"
+                className={styles.pill}
+                aria-pressed={activeProject === id}
+                onClick={() => setProjectId(activeProject === id ? null : id)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {failed ? (
         <p className={styles.muted}>Activity unavailable</p>
       ) : !data ? (
         <p className={styles.muted}>Loading…</p>
-      ) : groups.size === 0 ? (
+      ) : items.length === 0 ? (
         <p className={styles.muted}>No activity this day</p>
       ) : (
-        [...groups.entries()].map(([repo, items]) => (
-          <div key={repo} role="group" aria-label={repo} className={styles.group}>
-            <span className={styles.repo}>{repo}</span>
-            {items.map((item, i) => (
+        <ol className={styles.timeline} aria-labelledby={`activity-${date}`}>
+          {items.map((item, i) => (
+            <li key={`${item.kind}:${item.url}:${i}`} className={`${styles.event} ${KIND_CLASSES[item.kind]}`} data-kind={item.kind}>
+              <time className={styles.time} dateTime={item.at}>
+                {timeOf(item.at)}
+              </time>
+              <span className={styles.dot} aria-hidden="true" />
               <button
-                key={`${item.kind}:${item.url}:${i}`}
                 type="button"
                 className={styles.item}
                 onClick={() => onPick(item)}
                 title={item.branch ? `on ${item.branch}` : undefined}
               >
-                {describe(item)}
+                <span className={styles.line}>
+                  <span className={styles.kind} data-testid="kind">
+                    {KIND_LABELS[item.kind]}
+                  </span>{" "}
+                  <span className={styles.itemTitle}>{item.title}</span>
+                </span>
+                <span className={styles.repo}>{item.repo.split("/")[1] ?? item.repo}</span>
               </button>
-            ))}
-          </div>
-        ))
+            </li>
+          ))}
+        </ol>
       )}
       {data?.unavailable.map((host) => (
         <p key={host} className={styles.muted}>

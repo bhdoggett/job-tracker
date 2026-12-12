@@ -64,4 +64,7 @@ export interface ActivityItem {
   branch: string | null;
   pullRequestId: number | null;
   taskIds: number[];
+  /** The active project that links this repo, if any. */
+  projectId: number | null;
+  projectName: string | null;
 }
