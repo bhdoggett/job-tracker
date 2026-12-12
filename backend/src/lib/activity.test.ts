@@ -36,6 +36,20 @@ describe("buildActivity", () => {
     expect(items[0]).toMatchObject({ pullRequestId: null, taskIds: [] });
   });
 
+  it("tags items with the project that links the repo, and null for other repos", () => {
+    const projects = new Map([["theotech/spfio-core", { id: 3, name: "Spfio" }]]);
+    const items = buildActivity({
+      date: DATE,
+      commits: [commit({}), commit({ repo: "theotech/other" })],
+      prs: [],
+      projects,
+    });
+    expect(items.map((i) => [i.repo, i.projectId, i.projectName])).toEqual([
+      ["theotech/spfio-core", 3, "Spfio"],
+      ["theotech/other", null, null],
+    ]);
+  });
+
   it("excludes commits outside the day", () => {
     const items = buildActivity({ date: DATE, commits: [commit({ at: at(-1) }), commit({ at: at(24) })], prs: [] });
     expect(items).toEqual([]);

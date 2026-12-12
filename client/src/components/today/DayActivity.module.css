@@ -7,6 +7,42 @@
   border-top: 1px solid var(--color-border);
 }
 
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.pill {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.pill:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.pill[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-surface);
+  color: var(--color-primary-fg);
+  font-weight: 600;
+}
+
 .title {
   margin: 0;
   font-size: 0.8rem;
@@ -14,38 +50,152 @@
   color: var(--color-text-muted);
 }
 
-.group {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.125rem;
+/* Timeline: time | dot on a vertical rail | event */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.repo {
+.event {
+  --kind-bg: var(--color-neutral-surface);
+  --kind-fg: var(--color-neutral-fg);
+  --dot: var(--color-border-strong);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: 4.25rem 0.75rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  align-items: start;
+}
+
+/* The rail runs through the dot column; it stops at the first and last dots. */
+.event::before {
+  content: "";
+  position: absolute;
+  left: calc(4.25rem + 0.5rem + 0.375rem - 1px);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-border);
+}
+
+.event:first-child::before {
+  top: 0.75rem;
+}
+
+.event:last-child::before {
+  bottom: calc(100% - 0.75rem);
+}
+
+.event:only-child::before {
+  display: none;
+}
+
+.time {
+  padding-top: 0.3rem;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   color: var(--color-text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dot {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-top: 0.45rem;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 2px solid var(--dot);
 }
 
 .item {
-  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  min-width: 0;
+  margin: 0 0 0.35rem -0.375rem;
+  padding: 0.2rem 0.375rem;
   background: none;
   border: none;
   border-radius: var(--radius);
-  padding: 0.125rem 0.375rem;
-  margin-left: -0.375rem;
   font-family: inherit;
-  font-size: 0.825rem;
-  color: var(--color-text);
   text-align: left;
   cursor: pointer;
+}
+
+.item:hover {
+  background: var(--color-bg-hover);
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.kind {
+  flex: none;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--kind-bg);
+  color: var(--kind-fg);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.itemTitle {
+  min-width: 0;
+  font-size: 0.825rem;
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.item:hover {
-  background: var(--color-bg-hover);
+.repo {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+}
+
+/* Kinds. Merges are the milestones: filled dot and bold title. */
+.commit {
+  --kind-bg: var(--color-neutral-surface);
+  --kind-fg: var(--color-neutral-fg);
+  --dot: var(--color-border-strong);
+}
+
+.opened {
+  --kind-bg: var(--color-info-surface);
+  --kind-fg: var(--color-info-fg);
+  --dot: var(--color-info-fg);
+}
+
+.merged {
+  --kind-bg: var(--color-success-surface);
+  --kind-fg: var(--color-success-fg);
+  --dot: var(--color-success);
+}
+
+.merged .dot {
+  background: var(--dot);
+}
+
+.merged .itemTitle {
+  font-weight: 600;
+}
+
+.approved {
+  --kind-bg: var(--color-warning-surface);
+  --kind-fg: var(--color-warning-fg);
+  --dot: var(--color-warning);
 }
 
 .muted {
