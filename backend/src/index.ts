@@ -6,16 +6,24 @@ import { runMigrations } from "./lib/migrate";
 import { backfillRepoHosts } from "./lib/repo-hosts";
 import { getHostClients } from "./lib/hosts/index";
 import { autoLinkTasks, startSyncScheduler, syncPullRequests } from "./lib/pr-sync";
+import { ensureMonthlyReports } from "./lib/progress-report/schedule";
+import { getThemesClient } from "./lib/progress-report/themes";
 
 await runMigrations(db);
 backfillRepoHosts(db)
   .then((n) => n > 0 && console.log(`Filled the host of ${n} linked repo(s) from their folders`))
   .catch((err) => console.error("Repo host backfill failed:", err))
   .finally(() => {
-    // Sync PRs from GitHub / Bitbucket now and every 10 minutes, then auto-link tasks.
+    // Sync PRs from GitHub / Bitbucket now and every 10 minutes, then auto-link tasks and
+    // build last month's progress reports for opted-in projects (once each; catches up after downtime).
     startSyncScheduler(async () => {
-      await syncPullRequests(db, getHostClients());
+      const synced = await syncPullRequests(db, getHostClients());
       await autoLinkTasks(db);
+      await ensureMonthlyReports(db, {
+        clients: getHostClients(),
+        themesClient: getThemesClient(env.ANTHROPIC_API_KEY),
+        failedHosts: new Set(synced.filter((r) => !r.ok).map((r) => r.host)),
+      });
     });
   });
 

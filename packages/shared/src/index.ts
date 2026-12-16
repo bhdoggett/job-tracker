@@ -24,6 +24,8 @@ export interface Project {
   repoPaths: Record<string, string>;
   /** Host of each linked repo; repos missing here have an unknown host. */
   repoHosts: Record<string, GitHost>;
+  /** Opted in to the monthly progress report (Claude API use). */
+  progressReport: boolean;
   /** Start of the latest time entry. Only set by the project list endpoint; null when no time is logged. */
   lastWorkedAt?: string | null;
   createdAt: string;
@@ -159,6 +161,7 @@ export interface Profile {
 
 export { normalizeRepo } from "./repo";
 export * from "./git-hosts";
+export * from "./progress";
 
 export type TaskWithProject = Task & { projectName: string | null };
 export type InvoiceWithProject = Invoice & { projectName: string };

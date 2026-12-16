@@ -1,0 +1,145 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  margin: -2rem -2rem 0;
+  padding: 1.25rem 2rem;
+}
+
+.header > div {
+  margin-bottom: 0;
+}
+
+.title {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.status {
+  color: var(--color-success-fg);
+  font-size: 0.875rem;
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+
+.empty,
+.note {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+.report,
+.logs {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.monthBar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.monthBar > div {
+  margin-bottom: 0;
+}
+
+.subhead {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.quotes ul,
+.logList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.theme {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin-right: 0.25rem;
+}
+
+.logForm {
+  display: grid;
+  grid-template-columns: 200px 160px 1fr 1fr auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.logForm > div {
+  margin-bottom: 0;
+}
+
+.logList li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.logDate {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.themeTable {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+}
+
+.themeTable table {
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  margin-top: 0.5rem;
+}
+
+.themeTable th,
+.themeTable td {
+  padding: 0.25rem 0.75rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.themeTable th[scope="row"],
+.themeTable thead th:first-child {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.themeTable thead th {
+  color: var(--color-text-muted);
+  font-weight: 500;
+  border-bottom: 1px solid var(--color-border);
+}

@@ -8,6 +8,7 @@ import { TimesheetsPage } from "./pages/TimesheetsPage";
 import { InvoicesPage } from "./pages/InvoicesPage";
 import { InvoiceDetailPage } from "./pages/InvoiceDetailPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { ProgressPage } from "./pages/ProgressPage";
 import { BusinessPage } from "./pages/BusinessPage";
 
 /** Old /reports?tab=X links point at what are now top-level pages. */
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="invoices" element={<InvoicesPage />} />
         <Route path="invoices/:id" element={<InvoiceDetailPage />} />
         <Route path="business" element={<BusinessPage />} />
+        <Route path="progress" element={<ProgressPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="reports" element={<ReportsRedirect />} />
         <Route path="time-entries" element={<Navigate to="/time" replace />} />

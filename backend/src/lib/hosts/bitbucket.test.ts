@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createBitbucketClient, mapBitbucketCommit, mapBitbucketPr, mapBitbucketRepo } from "./bitbucket";
+import { createBitbucketClient, mapBitbucketComment, mapBitbucketCommit, mapBitbucketPr, mapBitbucketRepo } from "./bitbucket";
 import { HostAuthError, type FetchImpl } from "./types";
 
 const ME = "{me-uuid}";
@@ -180,5 +180,96 @@ describe("createBitbucketClient", () => {
     const err = await client.me().catch((e) => e);
     expect(err).toBeInstanceOf(HostAuthError);
     expect(String(err.message)).not.toContain(TOKEN);
+  });
+});
+
+describe("Bitbucket PR comments", () => {
+  const comment = (over: Record<string, unknown> = {}) => ({
+    id: 11,
+    user: { uuid: OTHER, type: "user" },
+    content: { raw: "Move this into the feature folder" },
+    created_on: "2026-12-03T10:00:00+00:00",
+    deleted: false,
+    links: { html: { href: "https://bitbucket.org/theotech/spfio-core/pull-requests/1544/_/diff#comment-11" } },
+    ...over,
+  });
+
+  it("maps a Bitbucket comment, reply and deleted flags", () => {
+    expect(mapBitbucketComment(comment(), ME)).toEqual({
+      id: "bb:11",
+      authorIsMe: false,
+      authorIsBot: false,
+      text: "Move this into the feature folder",
+      createdAt: new Date("2026-12-03T10:00:00Z"),
+      isReply: false,
+      deleted: false,
+      url: "https://bitbucket.org/theotech/spfio-core/pull-requests/1544/_/diff#comment-11",
+    });
+    const reply = mapBitbucketComment(comment({ user: { uuid: ME }, parent: { id: 10 }, deleted: true }), ME);
+    expect(reply).toMatchObject({ authorIsMe: true, isReply: true, deleted: true });
+  });
+
+  it("marks Bitbucket app users as bots", () => {
+    expect(mapBitbucketComment(comment({ user: { uuid: "{bot}", type: "app_user" } }), ME).authorIsBot).toBe(true);
+  });
+
+  it("pages Bitbucket comments via next", async () => {
+    const { fetchImpl, calls } = fakeFetch({
+      "/user": { uuid: ME, display_name: "Ben" },
+      "page=2": { values: [comment({ id: 12 })] },
+      "/pullrequests/1544/comments": {
+        values: [comment()],
+        next: "https://api.bitbucket.org/2.0/repositories/theotech/spfio-core/pullrequests/1544/comments?page=2",
+      },
+    });
+    const client = createBitbucketClient({ token: TOKEN, workspaces: [], fetchImpl });
+    const out = await client.listPullRequestComments("theotech/spfio-core", 1544);
+    expect(out.map((c) => c.id)).toEqual(["bb:11", "bb:12"]);
+    expect(calls.some((c) => c.url.includes("pagelen=100"))).toBe(true);
+  });
+
+  it("retries a 429 then succeeds", async () => {
+    let n = 0;
+    const fetchImpl: FetchImpl = async () => {
+      n++;
+      if (n === 1) return { ok: false, status: 429, json: async () => ({}), headers: { get: () => null } };
+      return { ok: true, status: 200, json: async () => ({ uuid: ME, display_name: "Ben" }) };
+    };
+    const waits: number[] = [];
+    const client = createBitbucketClient({ token: TOKEN, workspaces: [], fetchImpl, sleep: async (ms) => { waits.push(ms); } });
+    await expect(client.me()).resolves.toMatchObject({ id: ME });
+    expect(waits).toEqual([2000]);
+  });
+
+  it("honours Retry-After seconds", async () => {
+    let n = 0;
+    const fetchImpl: FetchImpl = async () => {
+      n++;
+      if (n === 1) return { ok: false, status: 429, json: async () => ({}), headers: { get: (h: string) => (h.toLowerCase() === "retry-after" ? "5" : null) } };
+      return { ok: true, status: 200, json: async () => ({ uuid: ME, display_name: "Ben" }) };
+    };
+    const waits: number[] = [];
+    const client = createBitbucketClient({ token: TOKEN, workspaces: [], fetchImpl, sleep: async (ms) => { waits.push(ms); } });
+    await client.me();
+    expect(waits).toEqual([5000]);
+  });
+
+  it("caps a long Retry-After at 30 seconds", async () => {
+    let n = 0;
+    const fetchImpl: FetchImpl = async () => {
+      n++;
+      if (n === 1) return { ok: false, status: 429, json: async () => ({}), headers: { get: () => "3600" } };
+      return { ok: true, status: 200, json: async () => ({ uuid: ME, display_name: "Ben" }) };
+    };
+    const waits: number[] = [];
+    const client = createBitbucketClient({ token: TOKEN, workspaces: [], fetchImpl, sleep: async (ms) => { waits.push(ms); } });
+    await client.me();
+    expect(waits).toEqual([30000]);
+  });
+
+  it("gives up after three 429s", async () => {
+    const fetchImpl: FetchImpl = async () => ({ ok: false, status: 429, json: async () => ({}) });
+    const client = createBitbucketClient({ token: TOKEN, workspaces: [], fetchImpl, sleep: async () => {} });
+    await expect(client.me()).rejects.toThrow(/HTTP 429/);
   });
 });

@@ -9,6 +9,7 @@ export * from "./profile";
 export * from "./expenses";
 export * from "./docs";
 export * from "./pull-requests";
+export * from "./progress";
 
 import { relations } from "drizzle-orm";
 import { projects } from "./projects";
@@ -21,6 +22,7 @@ import { invoiceTimeEntries } from "./invoice-time-entries";
 import { expenses } from "./expenses";
 import { docs } from "./docs";
 import { pullRequests, taskPullRequests } from "./pull-requests";
+import { monthlyReports, progressLogs } from "./progress";
 
 export const projectRelations = relations(projects, ({ many }) => ({
   tasks: many(tasks),
@@ -108,4 +110,12 @@ export const pullRequestRelations = relations(pullRequests, ({ many }) => ({
 export const taskPullRequestRelations = relations(taskPullRequests, ({ one }) => ({
   task: one(tasks, { fields: [taskPullRequests.taskId], references: [tasks.id] }),
   pullRequest: one(pullRequests, { fields: [taskPullRequests.pullRequestId], references: [pullRequests.id] }),
+}));
+
+export const monthlyReportRelations = relations(monthlyReports, ({ one }) => ({
+  project: one(projects, { fields: [monthlyReports.projectId], references: [projects.id] }),
+}));
+
+export const progressLogRelations = relations(progressLogs, ({ one }) => ({
+  project: one(projects, { fields: [progressLogs.projectId], references: [projects.id] }),
 }));
