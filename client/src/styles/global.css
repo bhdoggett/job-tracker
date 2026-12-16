@@ -42,6 +42,12 @@
   --color-neutral-surface: #f4f4f5;
   --color-neutral-fg: #71717a;
 
+  /* ── Charts: first three validated categorical slots (light surface) ── */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-grid: #ececee;
+
   /* ── Typography ── */
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", "Fira Code", monospace;

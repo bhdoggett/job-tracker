@@ -86,4 +86,14 @@ describe("ProjectEditorModal", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ name: "Site", repos: ["acme/site"] }));
   });
+
+  it("opts a project in to monthly progress reports", async () => {
+    update.mockImplementation(async (_id, data) => ({ ...existing, ...data }) as Project);
+    render(<ProjectEditorModal project={existing} onClose={vi.fn()} onSaved={vi.fn()} />);
+    const box = screen.getByRole("checkbox", { name: /Monthly progress report/ });
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ progressReport: true })));
+  });
 });

@@ -27,6 +27,20 @@ export interface HostCommit {
   branch: string | null;
 }
 
+/** A comment on a pull request, from any of the host's comment sources. */
+export interface HostComment {
+  /** Host-unique id, prefixed by source (bb:, gh-i:, gh-rc:, gh-r:). */
+  id: string;
+  authorIsMe: boolean;
+  /** Review bots and app users; never counted as a reviewer. */
+  authorIsBot: boolean;
+  text: string;
+  createdAt: Date;
+  isReply: boolean;
+  deleted: boolean;
+  url: string;
+}
+
 export interface GitHostClient {
   host: GitHost;
   /** The signed-in account: Bitbucket uuid / GitHub login, plus a display name. */
@@ -42,6 +56,8 @@ export interface GitHostClient {
    * are labelled with that PR's branch; a branch's history can't be used, as it includes the main branch.
    */
   listMyCommits(repo: string, from: Date, to: Date, prs: { number: number; branch: string }[]): Promise<HostCommit[]>;
+  /** Every comment on a PR (conversation, inline and review bodies), oldest first where the host orders them. */
+  listPullRequestComments(repo: string, number: number): Promise<HostComment[]>;
 }
 
 /** Credentials are missing, expired or lack a scope. */
@@ -56,4 +72,5 @@ export type FetchImpl = (url: string, init?: { headers?: Record<string, string> 
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
+  headers?: { get(name: string): string | null };
 }>;

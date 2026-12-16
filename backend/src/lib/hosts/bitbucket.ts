@@ -1,8 +1,10 @@
 import { normalizeRepo, type HostRepo, type PrState } from "@job-tracker/shared";
-import { HostAuthError, type FetchImpl, type GitHostClient, type HostCommit, type HostPr } from "./types";
+import { HostAuthError, type FetchImpl, type GitHostClient, type HostComment, type HostCommit, type HostPr } from "./types";
 
 const API = "https://api.bitbucket.org/2.0";
 const MAX_COMMIT_PAGES = 10;
+const MAX_TRIES = 3;
+const DEFAULT_RETRY_MS = 2000;
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- host JSON is untyped at the boundary */
 type Json = any;
@@ -50,6 +52,19 @@ export function mapBitbucketCommit(c: Json, repo: string, meUuid: string): HostC
   };
 }
 
+export function mapBitbucketComment(c: Json, meUuid: string): HostComment {
+  return {
+    id: `bb:${c.id}`,
+    authorIsMe: c.user?.uuid === meUuid,
+    authorIsBot: c.user?.type === "app_user",
+    text: String(c.content?.raw ?? ""),
+    createdAt: new Date(c.created_on),
+    isReply: Boolean(c.parent),
+    deleted: Boolean(c.deleted),
+    url: c.links?.html?.href ?? "",
+  };
+}
+
 export function mapBitbucketRepo(r: Json): HostRepo {
   return {
     host: "bitbucket",
@@ -63,15 +78,25 @@ interface Options {
   token: string;
   workspaces: string[];
   fetchImpl?: FetchImpl;
+  /** Injectable for tests; waits before retrying a 429. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
-export function createBitbucketClient({ token, workspaces, fetchImpl = fetch as unknown as FetchImpl }: Options): GitHostClient {
+/** A long Retry-After would stall PR sync and the request that asked; wait at most this long. */
+const MAX_RETRY_MS = 30_000;
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export function createBitbucketClient({ token, workspaces, fetchImpl = fetch as unknown as FetchImpl, sleep = defaultSleep }: Options): GitHostClient {
   let meCache: { id: string; name: string } | null = null;
 
   async function get(url: string): Promise<Json> {
-    const res = await fetchImpl(url.startsWith("http") ? url : `${API}${url}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    });
+    let res = await send(url);
+    for (let tries = 1; res.status === 429 && tries < MAX_TRIES; tries++) {
+      const seconds = Number(res.headers?.get("retry-after"));
+      await sleep(Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, MAX_RETRY_MS) : DEFAULT_RETRY_MS);
+      res = await send(url);
+    }
+    if (res.status === 429) throw new Error("Bitbucket rate limit (HTTP 429)");
     // 401 is a bad key. 403 on the account means missing scopes; on a repo it only means
     // this key can't read that repo, which must not take the whole host offline.
     if (res.status === 401 || (res.status === 403 && url === "/user")) {
@@ -81,6 +106,12 @@ export function createBitbucketClient({ token, workspaces, fetchImpl = fetch as 
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`Bitbucket request failed (HTTP ${res.status})`);
     return res.json();
+  }
+
+  function send(url: string) {
+    return fetchImpl(url.startsWith("http") ? url : `${API}${url}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    });
   }
 
   async function me() {
@@ -135,6 +166,15 @@ export function createBitbucketClient({ token, workspaces, fetchImpl = fetch as 
       const { id } = await me();
       const pr = await get(`/repositories/${repo}/pullrequests/${number}`);
       return pr ? mapBitbucketPr(pr, repo, id, false) : null;
+    },
+
+    async listPullRequestComments(repo, number) {
+      const { id } = await me();
+      const out: HostComment[] = [];
+      for await (const values of pages(`/repositories/${repo}/pullrequests/${number}/comments?pagelen=100`)) {
+        out.push(...values.map((c: Json) => mapBitbucketComment(c, id)));
+      }
+      return out;
     },
 
     async listMyCommits(repo, from, to, prs) {
