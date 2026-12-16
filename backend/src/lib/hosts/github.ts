@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { normalizeRepo, type HostRepo } from "@job-tracker/shared";
-import { HostAuthError, type FetchImpl, type GitHostClient, type HostCommit, type HostPr } from "./types";
+import { HostAuthError, type FetchImpl, type GitHostClient, type HostComment, type HostCommit, type HostPr } from "./types";
 
 const API = "https://api.github.com";
 
@@ -46,6 +46,24 @@ export function mapGithubCommit(c: Json, repo: string, branch: string | null): H
     url: c.html_url,
     at: new Date(c.commit?.author?.date),
     branch,
+  };
+}
+
+const COMMENT_PREFIX = { issue: "gh-i", review_comment: "gh-rc", review: "gh-r" } as const;
+
+/** Maps a conversation comment, inline review comment or review; null for a review with no body. */
+export function mapGithubComment(c: Json, meLogin: string, kind: keyof typeof COMMENT_PREFIX): HostComment | null {
+  const text = String(c.body ?? "");
+  if (kind === "review" && !text.trim()) return null;
+  return {
+    id: `${COMMENT_PREFIX[kind]}:${c.id}`,
+    authorIsMe: String(c.user?.login ?? "").toLowerCase() === meLogin.toLowerCase(),
+    authorIsBot: c.user?.type === "Bot",
+    text,
+    createdAt: new Date(c.created_at ?? c.submitted_at),
+    isReply: kind === "review_comment" && c.in_reply_to_id != null,
+    deleted: false,
+    url: c.html_url ?? "",
   };
 }
 
@@ -153,6 +171,27 @@ export function createGithubClient({ getToken = ghAuthToken, fetchImpl = fetch a
       if (!p) return null;
       const reviews: Json[] = (await get(`/repos/${repo}/pulls/${number}/reviews?per_page=100`)) ?? [];
       return mapGithubPr(p, reviews, id, repo, false);
+    },
+
+    async listPullRequestComments(repo, number) {
+      const { id } = await me();
+      const sources = [
+        [`/repos/${repo}/issues/${number}/comments`, "issue"],
+        [`/repos/${repo}/pulls/${number}/comments`, "review_comment"],
+        [`/repos/${repo}/pulls/${number}/reviews`, "review"],
+      ] as const;
+      const out: HostComment[] = [];
+      for (const [path, kind] of sources) {
+        for (let page = 1; page <= 10; page++) {
+          const rows: Json[] = (await get(`${path}?per_page=100&page=${page}`)) ?? [];
+          for (const row of rows) {
+            const c = mapGithubComment(row, id, kind);
+            if (c) out.push(c);
+          }
+          if (rows.length < 100) break;
+        }
+      }
+      return out.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     },
 
     async listMyCommits(repo, from, to, prs) {

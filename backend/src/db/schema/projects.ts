@@ -42,6 +42,8 @@ export const projects = pgTable("projects", {
   repoPaths: jsonb("repo_paths").$type<Record<string, string>>().notNull().default({}),
   /** Host of each linked repo (github | bitbucket), keyed by repo. Missing = unknown. */
   repoHosts: jsonb("repo_hosts").$type<Record<string, GitHost>>().notNull().default({}),
+  /** Opted in to the monthly progress report. Off by default: building one calls the Claude API. */
+  progressReport: boolean("progress_report").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

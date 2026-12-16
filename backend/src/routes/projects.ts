@@ -53,6 +53,7 @@ projectsRouter.post("/", async (c) => {
       startDate: body.startDate ?? new Date().toISOString().slice(0, 10),
       autoInvoiceEnabled: body.autoInvoiceEnabled ?? false,
       autoInvoiceFrequencyDays: body.autoInvoiceFrequencyDays ?? 14,
+      progressReport: body.progressReport === true,
       repos: Array.isArray(body.repos) ? normalizeRepos(body.repos) : [],
       repoPaths: cleanRepoPaths(
         Array.isArray(body.repos) ? normalizeRepos(body.repos) : [],

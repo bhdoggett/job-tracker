@@ -20,6 +20,8 @@ export const env = {
     })(),
   /** Bitbucket scoped API token (read-only). Optional: Bitbucket features are off without it. */
   BITBUCKET_API_KEY: process.env.BITBUCKET_API_KEY?.trim() || null,
+  /** Claude API key for progress-report themes. Optional: themes are skipped without it. */
+  ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY?.trim() || null,
   /** Extra Bitbucket workspaces to list repos from (comma list). */
   BITBUCKET_WORKSPACES: parseWorkspaces(process.env.BITBUCKET_WORKSPACES),
   /** Exa search API key. Optional: the opportunity finder uses Claude's web search without it. */
