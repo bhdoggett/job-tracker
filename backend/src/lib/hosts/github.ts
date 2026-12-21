@@ -55,16 +55,26 @@ export function mapGithubRepo(r: Json): HostRepo {
 
 const run = promisify(execFile);
 
+/**
+ * Where to look for gh. Apps opened from Finder get a PATH without the Homebrew folders,
+ * so plain "gh" fails there even when gh is installed and logged in.
+ */
+const GH_CANDIDATES = ["gh", "/opt/homebrew/bin/gh", "/usr/local/bin/gh"];
+
 /** Reads the GitHub CLI's token. The value is never logged or returned to clients. */
 export async function ghAuthToken(): Promise<string> {
-  try {
-    const { stdout } = await run("gh", ["auth", "token"], { timeout: 5000 });
-    const token = stdout.trim();
-    if (!token) throw new Error("empty");
-    return token;
-  } catch {
-    throw new HostAuthError("GitHub CLI not logged in");
+  let installed = false;
+  for (const gh of GH_CANDIDATES) {
+    try {
+      const { stdout } = await run(gh, ["auth", "token"], { timeout: 5000 });
+      const token = stdout.trim();
+      if (token) return token;
+      installed = true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") installed = true;
+    }
   }
+  throw new HostAuthError(installed ? "GitHub CLI not logged in" : "GitHub CLI (gh) not found");
 }
 
 interface Options {
