@@ -33,6 +33,7 @@ export function TopNav() {
         <NavLink to="/time" className={linkClass}>Time</NavLink>
         <NavLink to="/invoices" className={linkClass}>Invoices</NavLink>
         <NavLink to="/business" className={linkClass}>Business</NavLink>
+        <NavLink to="/progress" className={linkClass}>Progress</NavLink>
         <div className={styles.spacer} />
         <NavLink to="/profile" className={linkClass}>Profile</NavLink>
       </div>

@@ -11,6 +11,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:baseline": "tsx src/cli/baseline.ts",
+    "seed-reports": "tsx src/cli/seed-reports.ts",
     "db:studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -18,6 +19,7 @@
     "import": "tsx src/cli/backup.ts import"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@hono/node-server": "^1.12.0",
     "@job-tracker/shared": "*",
     "dotenv": "^16.4.5",

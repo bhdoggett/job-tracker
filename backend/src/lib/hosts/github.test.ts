@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createGithubClient, mapGithubCommit, mapGithubPr, mapGithubRepo } from "./github";
+import { createGithubClient, mapGithubComment, mapGithubCommit, mapGithubPr, mapGithubRepo } from "./github";
 import { HostAuthError, type FetchImpl } from "./types";
 
 const TOKEN = "gho_secret_token";
@@ -120,5 +120,59 @@ describe("createGithubClient", () => {
   it("throws HostAuthError when gh has no token", async () => {
     const client = createGithubClient({ getToken: async () => { throw new HostAuthError("GitHub CLI not logged in"); }, fetchImpl: fakeFetch([]).fetchImpl });
     await expect(client.me()).rejects.toBeInstanceOf(HostAuthError);
+  });
+});
+
+describe("GitHub PR comments", () => {
+  const user = (login: string, type = "User") => ({ login, type });
+  const issueComment = (id: number, login = "reviewer", body = "Why is this here?", type = "User") => ({
+    id, user: user(login, type), body, created_at: "2026-12-03T10:00:00Z", html_url: `https://github.com/o/r/pull/7#issuecomment-${id}`,
+  });
+
+  it("marks GitHub in_reply_to_id as reply and Bot users as bots", () => {
+    const reply = mapGithubComment(
+      { id: 5, user: user("bhdoggett"), body: "[CLAUDE]: fixed", created_at: "2026-12-03T10:00:00Z", html_url: "u", in_reply_to_id: 4 },
+      "BHDoggett",
+      "review_comment"
+    );
+    expect(reply).toMatchObject({ id: "gh-rc:5", authorIsMe: true, isReply: true, authorIsBot: false, deleted: false });
+    const bot = mapGithubComment(issueComment(6, "coderabbitai[bot]", "LGTM", "Bot"), "bhdoggett", "issue");
+    expect(bot).toMatchObject({ id: "gh-i:6", authorIsBot: true });
+  });
+
+  it("drops review entries with an empty body", () => {
+    expect(mapGithubComment({ id: 9, user: user("reviewer"), body: "", submitted_at: "2026-12-03T10:00:00Z", html_url: "u" }, "me", "review")).toBeNull();
+    expect(mapGithubComment({ id: 9, user: user("reviewer"), body: "Looks off", submitted_at: "2026-12-03T10:00:00Z", html_url: "u" }, "me", "review"))
+      .toMatchObject({ id: "gh-r:9", text: "Looks off", createdAt: new Date("2026-12-03T10:00:00Z") });
+  });
+
+  it("merges GitHub issue comments, review comments and non-empty review bodies", async () => {
+    const { fetchImpl } = fakeFetch([
+      ["/user", { login: "bhdoggett", name: "Ben" }],
+      ["/issues/7/comments", [issueComment(1)]],
+      ["/pulls/7/comments", [{ id: 2, user: user("reviewer"), body: "Rename", created_at: "2026-12-03T11:00:00Z", html_url: "u2" }]],
+      ["/pulls/7/reviews", [
+        { id: 3, user: user("reviewer"), body: "Overall: split this PR", submitted_at: "2026-12-03T12:00:00Z", html_url: "u3" },
+        { id: 4, user: user("reviewer"), body: "", submitted_at: "2026-12-03T12:00:00Z", html_url: "u4" },
+      ]],
+    ]);
+    const client = createGithubClient({ getToken: async () => TOKEN, fetchImpl });
+    const out = await client.listPullRequestComments("o/r", 7);
+    expect(out.map((c) => c.id).sort()).toEqual(["gh-i:1", "gh-r:3", "gh-rc:2"]);
+  });
+
+  it("pages GitHub comments until a short page", async () => {
+    const full = Array.from({ length: 100 }, (_, i) => issueComment(i + 1));
+    const { fetchImpl, calls } = fakeFetch([
+      ["/user", { login: "bhdoggett", name: "Ben" }],
+      ["/issues/7/comments?per_page=100&page=2", [issueComment(101)]],
+      ["/issues/7/comments?per_page=100&page=1", full],
+      ["/pulls/7/comments", []],
+      ["/pulls/7/reviews", []],
+    ]);
+    const client = createGithubClient({ getToken: async () => TOKEN, fetchImpl });
+    const out = await client.listPullRequestComments("o/r", 7);
+    expect(out).toHaveLength(101);
+    expect(calls.filter((c) => c.url.includes("/issues/7/comments"))).toHaveLength(2);
   });
 });
