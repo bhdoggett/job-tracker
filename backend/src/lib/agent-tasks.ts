@@ -49,8 +49,8 @@ export const repoField = z
     return repo;
   });
 
-const agentTaskSchema = z.object({
-  // Exactly one of repo (coding agents) or project name (e.g. meeting notes, no repo).
+// Exactly one of repo (coding agents) or project name (e.g. meeting notes, no repo).
+const projectRefFields = {
   repo: repoField.nullish().transform((v) => v ?? null),
   project: z
     .string({ error: "project must be a project name" })
@@ -59,6 +59,22 @@ const agentTaskSchema = z.object({
     .max(255, "project must be at most 255 characters")
     .nullish()
     .transform((v) => v ?? null),
+};
+
+function requireOneProjectRef(v: { repo: string | null; project: string | null }, ctx: z.RefinementCtx) {
+  if (v.repo && v.project) {
+    ctx.addIssue({ code: "custom", path: ["project"], message: "Send either repo or project, not both" });
+  } else if (!v.repo && !v.project) {
+    ctx.addIssue({ code: "custom", path: ["repo"], message: "repo or project is required" });
+  }
+}
+
+const statusField = z.enum(["todo", "in_progress", "done"], {
+  error: 'status must be "todo", "in_progress" or "done"',
+});
+
+const agentTaskSchema = z.object({
+  ...projectRefFields,
   title: z
     .string({ error: "title is required" })
     .trim()
@@ -70,10 +86,7 @@ const agentTaskSchema = z.object({
     .min(1, "createdBy is required: name the agent adding this task")
     .max(100, "createdBy must be at most 100 characters"),
   description: optionalText,
-  status: z
-    .enum(["todo", "in_progress", "done"], { error: 'status must be "todo", "in_progress" or "done"' })
-    .nullish()
-    .transform((v) => v ?? "todo"),
+  status: statusField.nullish().transform((v) => v ?? "todo"),
   dueDate: z
     .string()
     .nullish()
@@ -103,13 +116,12 @@ const agentTaskSchema = z.object({
     .enum(["work", "origin"], { error: 'prKind must be "work" or "origin"' })
     .nullish()
     .transform((v) => v ?? "origin"),
-}).superRefine((v, ctx) => {
-  if (v.repo && v.project) {
-    ctx.addIssue({ code: "custom", path: ["project"], message: "Send either repo or project, not both" });
-  } else if (!v.repo && !v.project) {
-    ctx.addIssue({ code: "custom", path: ["repo"], message: "repo or project is required" });
-  }
-});
+}).superRefine(requireOneProjectRef);
+
+/** Body of PATCH /api/agent/tasks/:id: set a task's status without logging time. */
+const agentTaskStatusSchema = z
+  .object({ ...projectRefFields, status: statusField })
+  .superRefine(requireOneProjectRef);
 
 /** Projects whose name matches `name`, ignoring case and surrounding spaces. */
 export function matchProjectsByName<T extends { name: string }>(projects: T[], name: string): T[] {
@@ -140,4 +152,10 @@ export function parseBody<S extends z.ZodType>(schema: S, body: unknown): Parsed
 
 export function parseAgentTask(body: unknown): ParseResult {
   return parseBody(agentTaskSchema, body);
+}
+
+export type AgentTaskStatusInput = z.output<typeof agentTaskStatusSchema>;
+
+export function parseAgentTaskStatus(body: unknown): Parsed<AgentTaskStatusInput> {
+  return parseBody(agentTaskStatusSchema, body);
 }

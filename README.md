@@ -119,7 +119,7 @@ Responses: `201 { task, project, pullRequest }` (plus `prError` when the PR coul
 
 `GET /api/agent/projects?repo=<repo>` returns the job a repo resolves to. `GET /api/agent/projects` with no query lists active projects.
 
-`GET /api/agent/tasks?repo=<repo>` or `?project=<name>` lists a job's tasks, plus `unlinkedPrs`: the job's PRs that Today lists as needing a task. `POST /api/agent/tasks/:id/pull-requests` with `{ repo, prUrl }` links an existing task to a PR as its work. `POST /api/agent/time-entries` logs hours the user reports against a repo's job (see the skill for the body).
+`GET /api/agent/tasks?repo=<repo>` or `?project=<name>` lists a job's tasks, plus `unlinkedPrs`: the job's PRs that Today lists as needing a task. `POST /api/agent/tasks/:id/pull-requests` with `{ repo, prUrl }` links an existing task to a PR as its work. `PATCH /api/agent/tasks/:id` with `{ repo | project, status }` sets a task's status (`todo`, `in_progress` or `done`) without logging time. `POST /api/agent/time-entries` logs hours the user reports against a repo's job (see the skill for the body).
 
 The server listens on `PORT` from `.env` (default `3001`; the Electron app and Vite proxy expect `3300`). For Claude Code, a `jobz-followup` skill in `~/.claude/skills/` teaches agents when and how to call this.
 

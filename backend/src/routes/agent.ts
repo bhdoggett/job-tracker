@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { and, arrayContains, asc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/client";
 import { projects, tasks, timeEntries, timeEntryTasks } from "../db/schema/index";
-import { normalizeRepo, parseAgentTask, matchProjectsByName } from "../lib/agent-tasks";
+import { normalizeRepo, parseAgentTask, parseAgentTaskStatus, matchProjectsByName } from "../lib/agent-tasks";
 import { parsePrUrl } from "@job-tracker/shared";
 import { parseAgentTimeEntry } from "../lib/agent-time";
 import { resolveFolderRepo, pickFolderNative } from "../lib/repo-folder";
@@ -154,6 +154,34 @@ agentRouter.get("/tasks", async (c) => {
   const resolved = await resolveProject(c, repo);
   if ("response" in resolved) return resolved.response;
   return tasksResponse(c, resolved.project);
+});
+
+/**
+ * Sets a task's status without logging time, e.g. when its PR merged or it turned
+ * out to be done already. The task must belong to the job named by repo or project.
+ */
+agentRouter.patch("/tasks/:id", async (c) => {
+  const taskId = Number(c.req.param("id"));
+  if (!Number.isInteger(taskId) || taskId <= 0) {
+    return c.json({ error: "Invalid task", fields: { id: "task id must be a positive integer" } }, 400);
+  }
+  const body = await c.req.json().catch(() => null);
+  const parsed = parseAgentTaskStatus(body);
+  if (!parsed.ok) return c.json({ error: "Invalid task", fields: parsed.fields }, 400);
+  const input = parsed.value;
+
+  const resolved = input.repo
+    ? await resolveProject(c, input.repo)
+    : await resolveProjectByName(c, input.project ?? "");
+  if ("response" in resolved) return resolved.response;
+
+  const [task] = await db
+    .update(tasks)
+    .set({ status: input.status, updatedAt: new Date() })
+    .where(and(eq(tasks.id, taskId), eq(tasks.projectId, resolved.project.id)))
+    .returning();
+  if (!task) return c.json({ error: `Task ${taskId} is not a task of ${resolved.project.name}` }, 404);
+  return c.json({ task, project: resolved.project });
 });
 
 /** Links an existing task to a PR as the PR's work (Today's "Link to existing"). */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeRepo, normalizeRepos, parseAgentTask, cleanRepoPaths, matchProjectsByName } from "./agent-tasks";
+import { normalizeRepo, normalizeRepos, parseAgentTask, parseAgentTaskStatus, cleanRepoPaths, matchProjectsByName } from "./agent-tasks";
 
 describe("normalizeRepo", () => {
   it.each([
@@ -120,5 +120,36 @@ describe("parseAgentTask prUrl", () => {
   it("rejects an unknown prKind", () => {
     const r = parseAgentTask({ ...base, prKind: "mine" });
     expect(!r.ok && r.fields.prKind).toBe('prKind must be "work" or "origin"');
+  });
+});
+
+describe("parseAgentTaskStatus", () => {
+  it("accepts a repo and a status", () =>
+    expect(parseAgentTaskStatus({ repo: "git@github.com:a/b.git", status: "done" })).toEqual({
+      ok: true,
+      value: { repo: "a/b", project: null, status: "done" },
+    }));
+
+  it("accepts a project name instead of a repo", () =>
+    expect(parseAgentTaskStatus({ project: " Jobz ", status: "in_progress" })).toEqual({
+      ok: true,
+      value: { repo: null, project: "Jobz", status: "in_progress" },
+    }));
+
+  it("requires a status", () => {
+    const r = parseAgentTaskStatus({ repo: "a/b" });
+    expect(!r.ok && r.fields.status).toBeTruthy();
+  });
+
+  it("rejects an unknown status", () => {
+    const r = parseAgentTaskStatus({ repo: "a/b", status: "closed" });
+    expect(!r.ok && r.fields.status).toBeTruthy();
+  });
+
+  it("requires exactly one of repo or project", () => {
+    const none = parseAgentTaskStatus({ status: "done" });
+    expect(!none.ok && none.fields.repo).toBeTruthy();
+    const both = parseAgentTaskStatus({ repo: "a/b", project: "Jobz", status: "done" });
+    expect(!both.ok && both.fields.project).toBeTruthy();
   });
 });
