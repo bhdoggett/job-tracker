@@ -177,3 +177,4 @@ export interface TodayResponse {
   /** Open tasks whose linked PRs are all merged or declined. */
   mergedOpenTasks: (TaskWithProject & { pullRequests: PullRequestSummary[] })[];
 }
+export * from "./opportunities";

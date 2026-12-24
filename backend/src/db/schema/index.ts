@@ -9,6 +9,7 @@ export * from "./profile";
 export * from "./expenses";
 export * from "./docs";
 export * from "./pull-requests";
+export * from "./opportunities";
 
 import { relations } from "drizzle-orm";
 import { projects } from "./projects";

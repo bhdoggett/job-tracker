@@ -22,4 +22,6 @@ export const env = {
   BITBUCKET_API_KEY: process.env.BITBUCKET_API_KEY?.trim() || null,
   /** Extra Bitbucket workspaces to list repos from (comma list). */
   BITBUCKET_WORKSPACES: parseWorkspaces(process.env.BITBUCKET_WORKSPACES),
+  /** Exa search API key. Optional: the opportunity finder uses Claude's web search without it. */
+  EXA_API_KEY: process.env.EXA_API_KEY?.trim() || null,
 };

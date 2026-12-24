@@ -6,6 +6,8 @@ import { runMigrations } from "./lib/migrate";
 import { backfillRepoHosts } from "./lib/repo-hosts";
 import { getHostClients } from "./lib/hosts/index";
 import { autoLinkTasks, startSyncScheduler, syncPullRequests } from "./lib/pr-sync";
+import { failOrphanedRuns } from "./lib/opportunities/run";
+import { startOpportunityScheduler } from "./lib/opportunities/index";
 
 await runMigrations(db);
 backfillRepoHosts(db)
@@ -18,6 +20,10 @@ backfillRepoHosts(db)
       await autoLinkTasks(db);
     });
   });
+
+// A run cut off by the last shutdown would otherwise show as running forever.
+await failOrphanedRuns(db);
+startOpportunityScheduler(db);
 
 const app = createApp();
 
