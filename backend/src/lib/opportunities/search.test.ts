@@ -4,9 +4,9 @@ import { exaSearcher, parsePostingLines, pickSearcher, searchPrompt } from "./se
 describe("parsePostingLines", () => {
   it("reads POSTING lines and ignores the rest", () =>
     expect(
-      parsePostingLines("Here you go:\nPOSTING https://jobs.example/1 | Junior Dev at Acme\nPOSTING https://jobs.example/2). | Web Dev at B\nnoise")
+      parsePostingLines("Here you go:\nPOSTING https://jobs.example/1 | Junior Dev at Acme | Remote; builds tools\nPOSTING https://jobs.example/2). | Web Dev at B\nnoise")
     ).toEqual([
-      { url: "https://jobs.example/1", title: "Junior Dev at Acme" },
+      { url: "https://jobs.example/1", title: "Junior Dev at Acme", text: "Remote; builds tools" },
       { url: "https://jobs.example/2", title: "Web Dev at B" },
     ]));
 });

@@ -37,7 +37,7 @@ export function OpportunityCard({ opportunity: o, onStatus }: Props) {
           <a className={styles.title} href={o.url} target="_blank" rel="noreferrer">
             {o.title}
           </a>
-          {isFresh(o) && o.status === "new" && <span className={styles.fresh}>new</span>}
+          {isFresh(o) && o.status === "new" && !hidden && <span className={styles.fresh}>new</span>}
         </div>
         <div className={styles.meta}>
           {o.employer && <span>{o.employer}</span>}

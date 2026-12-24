@@ -136,21 +136,28 @@
 
 .answers {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 0.35rem 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: 0.4rem 2rem;
   margin-bottom: 0.9rem;
 }
 
 .answer {
   display: grid;
-  grid-template-columns: 11rem 1fr;
+  grid-template-columns: 10.5rem 1fr;
+  gap: 0.75rem;
   align-items: center;
   font-size: 0.8rem;
 }
 
-.answer dt { color: var(--color-text-muted); }
+.answer dt {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .answer dd {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -159,6 +166,8 @@
 .bar,
 .barBad {
   flex: 1;
+  min-width: 0;
+  width: auto;
   height: 6px;
   appearance: none;
   border: none;
@@ -178,6 +187,7 @@
   font-family: var(--font-mono);
   font-size: 0.72rem;
   width: 2.5rem;
+  flex-shrink: 0;
   text-align: right;
   color: var(--color-text-muted);
 }

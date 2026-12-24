@@ -48,14 +48,14 @@ export function isFresh(o: Opportunity, now = Date.now(), days = 7): boolean {
 }
 
 export const ANSWER_LABELS: Record<string, string> = {
-  impact: "Helps low-income communities",
+  impact: "Helps low-income people",
   creative: "Creative work",
   values_fit: "Fits your values",
   resume_fit: "Your resume fits",
   location_fit: "Location works",
   single_posting: "A single posting",
-  attention: "Attention/ads business",
-  values_conflict: "Conflicts with your values",
+  attention: "Ads/attention business",
+  values_conflict: "Conflicts with values",
 };
 
 /** Questions where a high answer is bad. */

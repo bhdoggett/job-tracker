@@ -57,25 +57,31 @@ export function exaSearcher(apiKey: string, fetchImpl: typeof fetch = fetch): Se
 // ── Claude web search (works with only an Anthropic credential) ─────────────
 
 const MAX_RESUMES = 4;
+/** Cap on candidates one Claude search hands to the live check. */
+const MAX_HITS_PER_QUERY = 40;
 
 export function searchPrompt(q: OpportunityQuery): string {
   return [
     `Find current, open job postings for this search: ${q.query}`,
     q.includeDomains?.length ? `Search only these sites: ${q.includeDomains.join(", ")}.` : "",
-    "Prefer the posting's own page (employer careers page, Greenhouse, Lever, Ashby, Workday, Idealist and similar) over aggregator lists or articles.",
-    `When done, list up to ${RESULTS_PER_QUERY} postings, one per line, exactly in this form and nothing else:`,
-    "POSTING <url> | <job title> at <employer>",
+    "Search several times with different wordings (job title variants, employer types, job boards) to find as many distinct postings as you can, up to " +
+      `${RESULTS_PER_QUERY}.`,
+    "Prefer the posting's own page (employer careers page, Greenhouse, Lever, Ashby, Workday, Idealist and similar) over aggregator lists or articles. Skip pages that list many jobs.",
+    "Be inclusive: list every single posting that might fit, even when you are unsure it is still open or a close match. A later step opens each page to check it and judges the fit, so do not filter for that yourself.",
+    "When done, list every posting you found, one per line, exactly in this form and nothing else:",
+    "POSTING <url> | <job title> at <employer> | <location>; <one sentence on what the job does>",
   ]
     .filter(Boolean)
     .join("\n");
 }
 
-/** `POSTING <url> | <title>` lines from Claude's final answer. */
-export function parsePostingLines(text: string): { url: string; title: string }[] {
-  const out: { url: string; title: string }[] = [];
+/** `POSTING <url> | <title> | <notes>` lines from Claude's final answer. Notes are optional. */
+export function parsePostingLines(text: string): { url: string; title: string; text?: string }[] {
+  const out: { url: string; title: string; text?: string }[] = [];
   for (const line of text.split("\n")) {
-    const m = line.match(/POSTING\s+(https?:\/\/\S+?)\s*\|\s*(.+)$/);
-    if (m) out.push({ url: m[1].replace(/[)>.,]+$/, ""), title: m[2].trim() });
+    const m = line.match(/POSTING\s+(https?:\/\/\S+?)\s*\|\s*([^|]+?)\s*(?:\|\s*(.+))?$/);
+    if (!m) continue;
+    out.push({ url: m[1].replace(/[)>.,]+$/, ""), title: m[2].trim(), ...(m[3] ? { text: m[3].trim() } : {}) });
   }
   return out;
 }
@@ -90,7 +96,7 @@ export function claudeSearcher(client: Anthropic): Searcher {
         {
           type: "web_search_20260318",
           name: "web_search",
-          max_uses: 5,
+          max_uses: 6,
           ...(q.includeDomains?.length ? { allowed_domains: q.includeDomains } : {}),
         },
       ];
@@ -120,14 +126,16 @@ export function claudeSearcher(client: Anthropic): Searcher {
         .map((b) => b.text)
         .join("\n");
       const listed = parsePostingLines(finalText);
-      // Fall back to the raw search hits when Claude listed nothing usable.
-      const hits = listed.length
-        ? listed
-        : blocks.flatMap((b) =>
-            b.type === "web_search_tool_result" && Array.isArray(b.content)
-              ? b.content.map((r) => ({ url: r.url, title: r.title }))
-              : []
-          );
+      // Claude's list carries notes, so it goes first; raw search hits it left
+      // out are kept too, since the live check and scoring filter them anyway.
+      const raw = blocks.flatMap((b) =>
+        b.type === "web_search_tool_result" && Array.isArray(b.content)
+          ? b.content.map((r) => ({ url: r.url, title: r.title, text: "" }))
+          : []
+      );
+      const listedUrls = new Set(listed.map((h) => h.url));
+      const rawOnly = [...new Map(raw.filter((h) => !listedUrls.has(h.url)).map((h) => [h.url, h])).values()];
+      const hits = [...listed, ...rawOnly].slice(0, MAX_HITS_PER_QUERY);
       return hits.map((h) => ({ ...h, label: q.label }));
     },
   };
