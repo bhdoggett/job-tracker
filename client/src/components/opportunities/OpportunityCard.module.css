@@ -1,0 +1,208 @@
+.card {
+  display: grid;
+  grid-template-columns: 4rem 1fr auto;
+  gap: 1rem;
+  align-items: start;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1rem 1.25rem;
+}
+
+.score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 4rem;
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.1;
+  background: var(--color-neutral-surface);
+  color: var(--color-neutral-fg);
+}
+
+.score[data-level="high"] { background: var(--color-success-surface); color: var(--color-success-fg); }
+.score[data-level="mid"]  { background: var(--color-primary-surface); color: var(--color-primary-fg); }
+.score[data-level="low"]  { background: var(--color-neutral-surface); color: var(--color-text-muted); }
+
+.scoreLabel {
+  font-family: var(--font-sans);
+  font-size: 0.65rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.body { min-width: 0; }
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.title:hover { color: var(--color-primary); }
+
+.fresh {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-info-fg);
+  background: var(--color-info-surface);
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin-top: 0.15rem;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.verdict_open { color: var(--color-success-fg); }
+.verdict_unverified { color: var(--color-warning-fg); }
+.verdict_closed { color: var(--color-danger); }
+
+.summary {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.hidden {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--color-danger);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+
+.chip {
+  font-size: 0.72rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-neutral-surface);
+  color: var(--color-neutral-fg);
+}
+
+.source {
+  background: transparent;
+  border: 1px dashed var(--color-border-strong);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: stretch;
+  min-width: 6rem;
+}
+
+.more {
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+.more:hover { color: var(--color-text); }
+
+.details {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: 0.4rem 2rem;
+  margin-bottom: 0.9rem;
+}
+
+.answer {
+  display: grid;
+  grid-template-columns: 10.5rem 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.answer dt {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.answer dd {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bar,
+.barBad {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 6px;
+  appearance: none;
+  border: none;
+  border-radius: 3px;
+  background: var(--color-neutral-surface);
+  overflow: hidden;
+}
+
+.bar::-webkit-progress-bar,
+.barBad::-webkit-progress-bar { background: var(--color-neutral-surface); }
+.bar::-webkit-progress-value { background: var(--color-success); }
+.barBad::-webkit-progress-value { background: var(--color-danger); }
+.bar::-moz-progress-bar { background: var(--color-success); }
+.barBad::-moz-progress-bar { background: var(--color-danger); }
+
+.answerValue {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  width: 2.5rem;
+  flex-shrink: 0;
+  text-align: right;
+  color: var(--color-text-muted);
+}
+
+.excerpt {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  white-space: pre-line;
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+.dupes,
+.checked {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}

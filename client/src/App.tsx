@@ -9,6 +9,7 @@ import { InvoicesPage } from "./pages/InvoicesPage";
 import { InvoiceDetailPage } from "./pages/InvoiceDetailPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { BusinessPage } from "./pages/BusinessPage";
+import { OpportunitiesPage } from "./pages/OpportunitiesPage";
 
 /** Old /reports?tab=X links point at what are now top-level pages. */
 function ReportsRedirect() {
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="invoices" element={<InvoicesPage />} />
         <Route path="invoices/:id" element={<InvoiceDetailPage />} />
         <Route path="business" element={<BusinessPage />} />
+        <Route path="opportunities" element={<OpportunitiesPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="reports" element={<ReportsRedirect />} />
         <Route path="time-entries" element={<Navigate to="/time" replace />} />

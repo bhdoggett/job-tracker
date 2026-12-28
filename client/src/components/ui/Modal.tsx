@@ -6,9 +6,11 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   headerSlot?: React.ReactNode;
+  /** "wide" for forms that need room, such as lists of inputs side by side. */
+  size?: "default" | "wide";
 }
 
-export function Modal({ title, onClose, children, headerSlot }: ModalProps) {
+export function Modal({ title, onClose, children, headerSlot, size = "default" }: ModalProps) {
   const titleId = useId();
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -21,7 +23,7 @@ export function Modal({ title, onClose, children, headerSlot }: ModalProps) {
   return (
     <div className={styles.overlay} onClick={onClose}>
       <div
-        className={styles.modal}
+        className={size === "wide" ? `${styles.modal} ${styles.wide}` : styles.modal}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

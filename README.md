@@ -13,6 +13,7 @@ Personal project and time tracking tool for freelancers. Track projects, tasks, 
 - **Invoices** — generate invoices from logged time and expenses
 - **Notes** — rich-text notes panel per project
 - **Business & Profile** — store your business info, default tax rate, and payment instructions used on invoices
+- **Opportunities** — saved web searches for job listings, each checked live and scored by Claude against what you want (see below)
 
 ## Requirements
 
@@ -122,6 +123,24 @@ Responses: `201 { task, project, pullRequest }` (plus `prError` when the PR coul
 `GET /api/agent/tasks?repo=<repo>` or `?project=<name>` lists a job's tasks, plus `unlinkedPrs`: the job's PRs that Today lists as needing a task. `POST /api/agent/tasks/:id/pull-requests` with `{ repo, prUrl }` links an existing task to a PR as its work. `PATCH /api/agent/tasks/:id` with `{ repo | project, status }` sets a task's status (`todo`, `in_progress` or `done`) without logging time. `POST /api/agent/time-entries` logs hours the user reports against a repo's job (see the skill for the body).
 
 The server listens on `PORT` from `.env` (default `3001`; the Electron app and Vite proxy expect `3300`). For Claude Code, a `jobz-followup` skill in `~/.claude/skills/` teaches agents when and how to call this.
+
+## Opportunities
+
+The Opportunities tab runs saved job searches, opens every listing to check it is still open, and asks Claude how well each one fits you. It replaces the swamp `job-search` workflow and keeps its rules.
+
+1. Add `ANTHROPIC_API_KEY` to `.env` (search and scoring), and optionally `EXA_API_KEY` (search only; finds more listings than Claude's web search). Restart the backend.
+2. Open **Opportunities → Settings**. Add searches and describe yourself, or click **Import** to fill them in from `~/.swamp/workspaces/job-search/workflows/workflow-job-search.yaml`. Save.
+3. Click **Search now**. A run takes a few minutes; the page updates when it finishes.
+
+How a listing is judged:
+
+- **Live check**: a listing is *open* only with positive evidence (a recent `datePosted` in the page's JobPosting data and no closure notice). A 404, a passed `validThrough` or a "no longer accepting applications" notice makes it *closed*. Anything else (blocked pages, no date) is *unconfirmed*.
+- **Fit rules**: cheap regex rules reject senior roles, internships, non-software titles, clearance work, ad tech and listings asking for 3+ years.
+- **Claude's score**: Claude answers eight yes/no questions as probabilities (impact, creative work, values fit, resume fit, location, single posting, attention business, values conflict). The fit score weighs impact or creative work 50%, values 20% and resume 30%. Location, single posting, attention business and values conflict are hard gates: a listing that fails one is hidden whatever its score.
+
+Listings live in tabs: **To look at**, **Saved**, **Applied** and **Hidden** (closed, rejected, gated or dismissed, each with its reason). **Recheck** fetches the listings still showing again without searching; **Re-score all** (in Settings) asks Claude again after you change your profile. Searches repeat on their own every *N* days (Settings; 0 turns it off). Each run's log is under **log** next to the last-run line.
+
+Scoring uses `claude-opus-5-6`, which needs 30-day data retention on the Anthropic account.
 
 ## Database commands
 
