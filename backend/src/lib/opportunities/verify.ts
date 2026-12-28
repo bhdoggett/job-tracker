@@ -94,6 +94,9 @@ export function titleKey(title: string): string {
   return title
     .toLowerCase()
     .replace(/\s+[|–—-]\s+(careers?|jobs?|career page)\b.*$/, "")
+    // Mirror sites append their own domain or a location: "Dev | remotenex.us", "Dev · the United States".
+    .replace(/\s+[|–—-]\s+[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/, "")
+    .replace(/\s+·\s+.*$/, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }

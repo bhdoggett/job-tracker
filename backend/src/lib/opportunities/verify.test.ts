@@ -37,6 +37,11 @@ describe("closurePhrase", () => {
 
 describe("titleKey / urlKey", () => {
   it("strips site suffixes", () => expect(titleKey("Junior Developer - Careers at Acme")).toBe("junior developer"));
+  it("strips mirror-site domains and locations", () => {
+    expect(titleKey("Software Engineer II | remotenex.us")).toBe(titleKey("Software Engineer II | remoteglide.online"));
+    expect(titleKey("Junior Dev at X · the United States")).toBe("junior dev at x");
+  });
+  it("keeps employer suffixes apart", () => expect(titleKey("Engineer | Acme")).not.toBe(titleKey("Engineer | Beta")));
   it("is 16 hex chars and stable", () => {
     expect(urlKey("https://a.example/1")).toMatch(/^[0-9a-f]{16}$/);
     expect(urlKey("https://a.example/1")).toBe(urlKey("https://a.example/1"));
