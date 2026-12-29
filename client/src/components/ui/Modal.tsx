@@ -6,8 +6,8 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   headerSlot?: React.ReactNode;
-  /** "wide" for forms that need room, such as lists of inputs side by side. */
-  size?: "default" | "wide";
+  /** "medium" for long text such as task titles; "wide" for forms with inputs side by side. */
+  size?: "default" | "medium" | "wide";
 }
 
 export function Modal({ title, onClose, children, headerSlot, size = "default" }: ModalProps) {
@@ -23,7 +23,7 @@ export function Modal({ title, onClose, children, headerSlot, size = "default" }
   return (
     <div className={styles.overlay} onClick={onClose}>
       <div
-        className={size === "wide" ? `${styles.modal} ${styles.wide}` : styles.modal}
+        className={size === "default" ? styles.modal : `${styles.modal} ${styles[size]}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

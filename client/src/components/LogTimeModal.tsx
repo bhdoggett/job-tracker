@@ -198,6 +198,7 @@ export function LogTimeModal({ projectId, existingEntry, existingEntryInvoice, a
       title={existingEntry ? (editMode ? "Edit Time Entry" : "Time Entry") : "Log Time"}
       onClose={onClose}
       headerSlot={headerSlot}
+      size="medium"
     >
       {existingEntry && !editMode ? (
         <div className={styles.detailView}>
