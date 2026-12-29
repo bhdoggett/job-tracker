@@ -212,7 +212,11 @@ export function LogTimeModal({ projectId, existingEntry, existingEntryInvoice, a
           {taskTitles.length > 0 && (
             <div className={styles.detailRow}>
               <span className={styles.detailLabel}>Tasks</span>
-              <span className={styles.detailTasks}>{taskTitles.join(", ")}</span>
+              <ul className={styles.detailTasks}>
+                {taskTitles.map((title, i) => (
+                  <li key={i}>{title}</li>
+                ))}
+              </ul>
             </div>
           )}
           {existingEntry.notes && (
