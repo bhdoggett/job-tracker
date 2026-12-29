@@ -6,7 +6,7 @@ import { insertOrder, deleteOrder, tableByName, hasSerialPrimaryKey } from "./or
 import * as schema from "../../db/schema/index";
 
 describe("insertOrder", () => {
-  it("includes exactly the 15 application tables", () => {
+  it("includes exactly the 17 application tables", () => {
     const order = insertOrder();
     expect([...order].sort()).toEqual([
       "docs",
@@ -14,10 +14,12 @@ describe("insertOrder", () => {
       "invoice_line_items",
       "invoice_time_entries",
       "invoices",
+      "monthly_reports",
       "opportunities",
       "opportunity_runs",
       "opportunity_settings",
       "profile",
+      "progress_logs",
       "projects",
       "pull_requests",
       "task_pull_requests",

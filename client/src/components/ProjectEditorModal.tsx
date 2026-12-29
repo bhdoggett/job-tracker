@@ -68,6 +68,7 @@ export function ProjectEditorModal({ project, onClose, onSaved, onDelete, delete
     repoPaths: project?.repoPaths ?? {},
     repoHosts: project?.repoHosts ?? {},
   }));
+  const [progressReport, setProgressReport] = useState(project?.progressReport ?? false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -81,6 +82,7 @@ export function ProjectEditorModal({ project, onClose, onSaved, onDelete, delete
       repos: repoLinks.repos,
       repoPaths: repoLinks.repoPaths,
       repoHosts: repoLinks.repoHosts,
+      progressReport,
     };
     try {
       const saved = project ? await projectsApi.update(project.id, data) : await projectsApi.create(data);
@@ -126,6 +128,10 @@ export function ProjectEditorModal({ project, onClose, onSaved, onDelete, delete
           required
         />
         <BillingFields value={form} onChange={(billing) => setForm((f) => ({ ...f, ...billing }))} />
+        <label className={styles.checkboxField}>
+          <input type="checkbox" checked={progressReport} onChange={(e) => setProgressReport(e.target.checked)} />
+          Monthly progress report (uses the Claude API)
+        </label>
         {error && <p className={styles.error}>{error}</p>}
         <div className={styles.actions}>
           <Button type="submit" disabled={saving}>

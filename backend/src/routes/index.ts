@@ -13,6 +13,11 @@ import { integrationsRouter } from "./integrations";
 import { pullRequestsRouter } from "./pull-requests";
 import { activityRouter } from "./activity";
 import { opportunitiesRouter } from "./opportunities";
+import { createProgressLogsRouter, createProgressReportsRouter } from "./progress";
+import { db } from "../db/client";
+import { env } from "../lib/env";
+import { getHostClients } from "../lib/hosts/index";
+import { getThemesClient } from "../lib/progress-report/themes";
 
 export function registerRoutes(app: Hono) {
   app.route("/api/projects", projectsRouter);
@@ -29,4 +34,9 @@ export function registerRoutes(app: Hono) {
   app.route("/api/pull-requests", pullRequestsRouter);
   app.route("/api/activity", activityRouter);
   app.route("/api/opportunities", opportunitiesRouter);
+  app.route(
+    "/api/progress-reports",
+    createProgressReportsRouter(db, () => ({ clients: getHostClients(), themesClient: getThemesClient(env.ANTHROPIC_API_KEY) }))
+  );
+  app.route("/api/progress-logs", createProgressLogsRouter(db));
 }
